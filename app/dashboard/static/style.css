@@ -1,0 +1,56 @@
+:root {
+  --reaksiyachi-accent: #ff6b35;
+}
+
+body {
+  background: #f5f6f8;
+}
+
+.navbar-brand {
+  font-weight: 600;
+}
+
+.card {
+  border: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+  border-radius: 0.75rem;
+}
+
+.card-header {
+  background: #fff;
+  font-weight: 600;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.05);
+}
+
+.metric .metric-label {
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #6c757d;
+}
+
+.metric .metric-value {
+  font-size: 1.6rem;
+  font-weight: 700;
+  color: #212529;
+}
+
+.emoji {
+  font-size: 1.25rem;
+}
+
+.status-success { background: #198754; }
+.status-failed { background: #dc3545; }
+.status-pending { background: #fd7e14; }
+.status-skipped { background: #6c757d; }
+
+.badge.status-success,
+.badge.status-failed,
+.badge.status-pending,
+.badge.status-skipped {
+  color: #fff;
+}
+
+code {
+  color: #c7254e;
+}

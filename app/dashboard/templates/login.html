@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Login · Reaksiyachi{% endblock %}
+{% block content %}
+<div class="row justify-content-center mt-5">
+  <div class="col-md-5 col-lg-4">
+    <div class="card shadow-sm">
+      <div class="card-body p-4">
+        <h4 class="mb-3 text-center">🔥 Reaksiyachi Admin</h4>
+        {% if error %}
+        <div class="alert alert-danger py-2">{{ error }}</div>
+        {% endif %}
+        <div class="alert alert-info mb-0">
+          Login faqat Telegram bot orqali. Botga <code>/login</code> yuboring va bot bergan shaxsiy havola orqali kiring.
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

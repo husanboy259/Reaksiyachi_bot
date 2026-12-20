@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Reaction Logs · Reaksiyachi{% endblock %}
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3 gap-2">
+  <h4 class="mb-0">Reaction logs</h4>
+  <div class="btn-group btn-group-sm">
+    <a class="btn btn-outline-secondary {{ 'active' if not status }}" href="/logs">All</a>
+    {% for value in ['success', 'failed', 'pending', 'skipped'] %}
+    <a class="btn btn-outline-secondary {{ 'active' if status == value }}" href="/logs?status={{ value }}">{{ value }}</a>
+    {% endfor %}
+  </div>
+</div>
+
+<div class="card">
+  <div class="table-responsive">
+    <table class="table table-sm align-middle mb-0">
+      <thead><tr><th>Emoji</th><th>Chat</th><th>Message</th><th>Source</th><th>Status</th><th>Error</th><th>When</th><th></th></tr></thead>
+      <tbody>
+      {% for log in logs %}
+        <tr>
+          <td class="emoji">{{ log.emoji }}</td>
+          <td><code>{{ log.telegram_chat_id }}</code></td>
+          <td>#{{ log.message_id }}</td>
+          <td>{{ log.source }}</td>
+          <td><span class="badge status-{{ log.status }}">{{ log.status }}</span></td>
+          <td class="small text-danger text-truncate" style="max-width:220px">{{ log.error or '' }}</td>
+          <td class="small text-muted">{{ log.created_at|dt }}</td>
+          <td class="text-end">
+            {% if log.status == 'pending' %}
+            <form method="post" action="/logs/{{ log.id }}/approve" class="d-inline">
+              <button class="btn btn-sm btn-success" type="submit">Approve</button>
+            </form>
+            <form method="post" action="/logs/{{ log.id }}/reject" class="d-inline">
+              <button class="btn btn-sm btn-outline-secondary" type="submit">Reject</button>
+            </form>
+            {% elif log.status == 'failed' %}
+            <form method="post" action="/logs/{{ log.id }}/retry" class="d-inline">
+              <button class="btn btn-sm btn-outline-primary" type="submit">Retry</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="8" class="text-center text-muted py-4">No logs found</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

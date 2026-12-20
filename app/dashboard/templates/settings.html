@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Settings · Reaksiyachi{% endblock %}
+{% block content %}
+<h4 class="mb-3">Settings</h4>
+
+<div class="row g-3 mb-4">
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">System</div>
+      <ul class="list-group list-group-flush">
+        <li class="list-group-item d-flex justify-content-between"><span>Bot tokens</span>
+          <span class="badge bg-{{ 'success' if info.bot_configured else 'danger' }}">{{ info.bots if info.bot_configured else 'missing' }}</span></li>
+        <li class="list-group-item d-flex justify-content-between"><span>Database</span><code>{{ info.database }}</code></li>
+        <li class="list-group-item d-flex justify-content-between"><span>Redis</span><code>{{ info.redis }}</code></li>
+        <li class="list-group-item d-flex justify-content-between"><span>Admins</span><span>{{ info.admins }}</span></li>
+        <li class="list-group-item d-flex justify-content-between"><span>Default language</span><span>{{ info.default_language }}</span></li>
+        <li class="list-group-item d-flex justify-content-between"><span>Default mode</span><span>{{ info.default_mode }}</span></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="col-md-6">
+    <div class="card h-100">
+      <div class="card-header">Key / value settings</div>
+      <div class="card-body">
+        <form method="post" action="/settings" class="row g-2 mb-3">
+          <div class="col-5"><input class="form-control form-control-sm" name="key" placeholder="key" required></div>
+          <div class="col-5"><input class="form-control form-control-sm" name="value" placeholder="value"></div>
+          <div class="col-2"><button class="btn btn-sm btn-primary w-100" type="submit">Save</button></div>
+        </form>
+        <div class="table-responsive">
+          <table class="table table-sm mb-0">
+            <tbody>
+            {% for key, value in bot_settings.items() %}
+              <tr>
+                <td><code>{{ key }}</code></td>
+                <td class="text-truncate" style="max-width:180px">{{ value }}</td>
+                <td class="text-end">
+                  <form method="post" action="/settings/{{ key }}/delete">
+                    <button class="btn btn-sm btn-outline-danger" type="submit">×</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr><td class="text-muted text-center py-3">No custom settings</td></tr>
+            {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header">Audit log</div>
+  <ul class="list-group list-group-flush">
+    {% for entry in audit %}
+    <li class="list-group-item small d-flex justify-content-between">
+      <span><strong>{{ entry.action }}</strong> — {{ entry.details }}</span>
+      <span class="text-muted">{{ entry.created_at|dt }}</span>
+    </li>
+    {% else %}
+    <li class="list-group-item text-muted text-center py-3">No audit entries</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endblock %}

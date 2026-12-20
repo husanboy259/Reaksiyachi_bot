@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}Reactions — Reaksiyachi{% endblock %}
+{% block content %}
+<h2 class="mb-4">Reactions</h2>
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header">Send reaction</div>
+      <div class="card-body">
+        <form method="post" action="/reactions/send">
+          <div class="mb-3">
+            <label class="form-label">Chat</label>
+            <select class="form-select" name="chat_id" required>
+              {% for chat in chats %}
+              <option value="{{ chat.id }}">{{ chat.title }} ({{ chat.telegram_id }})</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Message ID</label>
+            <input class="form-control" name="message_id" type="number" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Emoji</label>
+            <input class="form-control" name="emoji" placeholder="🔥" required>
+          </div>
+          <button class="btn btn-primary" type="submit">Send reaction</button>
+        </form>
+        {% if message %}
+        <div class="alert alert-success mt-3 mb-0 py-2">{{ message }}</div>
+        {% endif %}
+        {% if error %}
+        <div class="alert alert-danger mt-3 mb-0 py-2">{{ error }}</div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="card shadow-sm">
+      <div class="card-header">Available reactions</div>
+      <div class="card-body">
+        {% for item in items %}
+        <div class="mb-2">
+          <div class="fw-semibold">{{ item.chat.title }}</div>
+          <div>{{ item.reactions|join(' ') if item.reactions else '—' }}</div>
+        </div>
+        <hr class="my-2">
+        {% else %}
+        <div class="text-muted">No chats available.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
