@@ -1,3 +1,4 @@
+import pytest
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.methods import SetMessageReaction
 
@@ -135,3 +136,18 @@ def test_render_postgres_url_is_normalized_to_asyncpg() -> None:
     settings = Settings(database_url="postgres://user:pass@host:5432/db")
 
     assert settings.database_url == "postgresql+asyncpg://user:pass@host:5432/db"
+
+
+def test_database_target_hides_credentials(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from app.core.config import settings
+    from app.database.session import _database_target
+
+    monkeypatch.setattr(
+        settings,
+        "database_url",
+        "postgresql+asyncpg://user:secret@example.render.com:5432/reactions",
+    )
+
+    assert _database_target() == "example.render.com:5432/reactions"

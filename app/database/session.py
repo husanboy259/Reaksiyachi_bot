@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from urllib.parse import urlparse
 
 from sqlalchemy.ext.asyncio import (
     AsyncSession,
@@ -37,6 +38,14 @@ async def get_session() -> AsyncIterator[AsyncSession]:
             raise
 
 
+def _database_target() -> str:
+    parsed = urlparse(settings.database_url)
+    host = parsed.hostname or "<missing>"
+    port = parsed.port or 5432
+    database = parsed.path.lstrip("/") or "<missing>"
+    return f"{host}:{port}/{database}"
+
+
 async def init_db() -> None:
     """Create tables for local development.
 
@@ -46,8 +55,15 @@ async def init_db() -> None:
 
     from app.database.models import Base
 
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
+    try:
+        async with engine.begin() as conn:
+            await conn.run_sync(Base.metadata.create_all)
+    except Exception:
+        logger.exception(
+            "Cannot connect to database at %s; check DATABASE_URL host",
+            _database_target(),
+        )
+        raise
     logger.info("Database schema ensured")
 
 

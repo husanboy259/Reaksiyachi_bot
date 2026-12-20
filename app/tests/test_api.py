@@ -1,7 +1,18 @@
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.main import app
+from app.main import _health_port, app
+
+
+def test_health_port_from_render_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.delenv("PORT", raising=False)
+    assert _health_port() is None
+
+    monkeypatch.setenv("PORT", "10000")
+    assert _health_port() == 10000
+
+    monkeypatch.setenv("PORT", "invalid")
+    assert _health_port() is None
 
 
 async def test_healthz_is_public() -> None:
