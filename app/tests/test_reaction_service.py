@@ -129,3 +129,9 @@ def test_bot_token_list_falls_back_to_single_token() -> None:
     settings = Settings(bot_token="111:a", bot_tokens="")
 
     assert settings.bot_token_list == ["111:a"]
+
+
+def test_render_postgres_url_is_normalized_to_asyncpg() -> None:
+    settings = Settings(database_url="postgres://user:pass@host:5432/db")
+
+    assert settings.database_url == "postgresql+asyncpg://user:pass@host:5432/db"

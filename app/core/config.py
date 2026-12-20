@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from functools import lru_cache
 
+from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.core.constants import ReactionMode
@@ -52,6 +53,16 @@ class Settings(BaseSettings):
     log_level: str = "INFO"
     sql_echo: bool = False
     run_bot: bool = True
+
+    @field_validator("database_url", mode="before")
+    @classmethod
+    def _normalize_database_url(cls, value: str) -> str:
+        if not isinstance(value, str):
+            return value
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return f"postgresql+asyncpg://{value[len(prefix):]}"
+        return value
 
     @property
     def admin_id_list(self) -> list[int]:
