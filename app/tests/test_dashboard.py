@@ -120,6 +120,22 @@ async def test_reaction_settings_shows_only_own_chats(session) -> None:
     assert "Other Channel" not in message.answers[0]
 
 
+async def test_channels_menu_shows_only_own_chats_for_admin(session) -> None:
+    await ChatRepository(session).register(
+        telegram_id=-10085, title="Admin Own Channel", kind="channel", owner_id=1001
+    )
+    await ChatRepository(session).register(
+        telegram_id=-10086, title="User Channel", kind="channel", owner_id=2002
+    )
+    await session.commit()
+    message = FakeMessage(t("btn_channels", "uz"))
+
+    await handle_menu(message, session, _db_user(1001, admin=True))
+
+    assert "Admin Own Channel" in message.answers[0]
+    assert "User Channel" not in message.answers[0]
+
+
 async def test_history_shows_only_own_chat_logs(session) -> None:
     chats = ChatRepository(session)
     own = await chats.register(
@@ -216,7 +232,7 @@ async def test_start_shows_all_configured_bots_as_buttons() -> None:
     )
 
 
-async def test_register_shows_instructions_bot_list_and_buttons() -> None:
+async def test_register_shows_instructions_and_username_buttons_only() -> None:
     bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 4)]
     message = FakeMessage("/register")
     state = FakeState()
@@ -232,7 +248,7 @@ async def test_register_shows_instructions_bot_list_and_buttons() -> None:
     assert state.value is not None
     assert "kanal/guruh" in text
     assert t("register_add_bots", "uz") in text
-    assert all(f"@reaksiyachi_{index}" in text for index in range(1, 4))
+    assert not any(f"@reaksiyachi_{index}" in text for index in range(1, 4))
     assert [button.callback_data for button in buttons] == [
         "bot:0",
         "bot:1",
@@ -248,7 +264,7 @@ async def test_bot_button_shows_own_channels_and_adds_selected_bot(session) -> N
     chat = await ChatRepository(session).register(
         telegram_id=-10101, title="My Button Channel", kind="channel", owner_id=1001
     )
-    await ChatRepository(session).register(
+    other = await ChatRepository(session).register(
         telegram_id=-10102, title="Other Channel", kind="channel", owner_id=2002
     )
     await session.commit()
@@ -278,6 +294,14 @@ async def test_bot_button_shows_own_channels_and_adds_selected_bot(session) -> N
     links = await ChatBotRepository(session).bot_indices(chat.id)
     assert links == [1]
     assert "secondbot" in message.answers[-1]
+
+    callback = FakeCallback(f"botchat:1:{other.id}", message)
+    await handle_bot_chat_selection(
+        callback, session, _db_user(1001, admin=True), reaction_bots=bots
+    )
+
+    assert message.answers[-1] == t("not_found", "uz")
+    assert await ChatBotRepository(session).bot_indices(other.id) == []
 
 
 async def test_manage_chat_updates_mode(session) -> None:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from html import escape
 
 from aiogram import Bot, F, Router
@@ -60,20 +59,6 @@ def _language(db_user: User | None) -> str:
     return resolve_language(settings.default_language)
 
 
-async def _bot_lines(bots: list[Bot]) -> list[str]:
-    async def line(index: int, bot: Bot) -> str:
-        try:
-            me = await bot.get_me()
-        except TelegramAPIError:
-            return f"{index}. <code>{bot.id}</code>"
-        label = f"@{escape(me.username)}" if me.username else f"<code>{me.id}</code>"
-        return f"{index}. {label}"
-
-    return await asyncio.gather(
-        *(line(index, bot) for index, bot in enumerate(bots, start=1))
-    )
-
-
 async def _reply_callback(callback: CallbackQuery, text: str) -> None:
     if callback.message is not None:
         await callback.message.answer(text)
@@ -98,7 +83,6 @@ async def start_register(
     bots = reaction_bots or []
     if bots:
         parts.append(t("register_add_bots", language))
-        parts.extend(await _bot_lines(bots))
         await message.answer(
             "\n\n".join(parts), reply_markup=await bot_selection_keyboard(bots)
         )

@@ -278,7 +278,7 @@ async def handle_bot_chat_selection(
     chats_repo = ChatRepository(session)
     chat = await chats_repo.get(int(raw_chat_id))
     owner_id = _callback_owner_id(callback, db_user)
-    if chat is None or (chat.owner_id != owner_id and not _is_admin(db_user)):
+    if chat is None or chat.owner_id != owner_id:
         await callback.message.answer(t("not_found", language))
         return
 
@@ -370,7 +370,12 @@ async def handle_menu(
 
     if action in {"btn_channels", "btn_groups"}:
         kind = "channel" if action == "btn_channels" else "group"
-        chats = await ChatRepository(session).list_all(kind=kind)
+        owner_id = db_user.id if db_user is not None else None
+        chats = (
+            await ChatRepository(session).list_for_owner(owner_id, kind=kind)
+            if owner_id
+            else []
+        )
         if not chats:
             await message.answer(t("no_chats", language))
             return
@@ -380,11 +385,8 @@ async def handle_menu(
 
     if action == "btn_reactions":
         chats_repo = ChatRepository(session)
-        if _is_admin(db_user):
-            chats = await chats_repo.list_all()
-        else:
-            owner_id = db_user.id if db_user is not None else None
-            chats = await chats_repo.list_for_owner(owner_id) if owner_id else []
+        owner_id = db_user.id if db_user is not None else None
+        chats = await chats_repo.list_for_owner(owner_id) if owner_id else []
         if not chats:
             await message.answer(t("no_chats", language))
             return
