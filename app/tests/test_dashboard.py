@@ -216,21 +216,19 @@ async def test_start_shows_all_configured_bots_as_buttons() -> None:
     )
 
 
-async def test_register_without_args_shows_bot_buttons() -> None:
+async def test_register_without_args_shows_instructions_and_bot_list() -> None:
     bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 4)]
     message = FakeMessage("/register")
     state = FakeState()
 
     await start_register(message, state, _db_user(1001), reaction_bots=bots)
 
-    buttons = [
-        button
-        for row in message.reply_markups[0].inline_keyboard
-        for button in row
-    ]
+    text = message.answers[0]
     assert state.value is not None
-    assert len(buttons) == 3
-    assert buttons[0].callback_data == "bot:0"
+    assert message.reply_markups == []
+    assert "kanal/guruh" in text
+    assert t("register_add_bots", "uz") in text
+    assert all(f"@reaksiyachi_{index}" in text for index in range(1, 4))
 
 
 async def test_bot_button_shows_own_channels_and_adds_selected_bot(session) -> None:

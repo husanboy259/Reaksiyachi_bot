@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 from html import escape
 
 from aiogram import Bot, F, Router
@@ -13,7 +14,6 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.keyboards import bot_selection_keyboard
 from app.core.config import settings
 from app.core.constants import ReactionStatus, is_valid_reaction
 from app.core.i18n import t
@@ -59,6 +59,20 @@ def _language(db_user: User | None) -> str:
     return resolve_language(settings.default_language)
 
 
+async def _bot_lines(bots: list[Bot]) -> list[str]:
+    async def line(index: int, bot: Bot) -> str:
+        try:
+            me = await bot.get_me()
+        except TelegramAPIError:
+            return f"{index}. <code>{bot.id}</code>"
+        label = f"@{escape(me.username)}" if me.username else f"<code>{me.id}</code>"
+        return f"{index}. {label}"
+
+    return await asyncio.gather(
+        *(line(index, bot) for index, bot in enumerate(bots, start=1))
+    )
+
+
 async def _reply_callback(callback: CallbackQuery, text: str) -> None:
     if callback.message is not None:
         await callback.message.answer(text)
@@ -79,10 +93,12 @@ async def start_register(
         await message.answer(t("admin_only", language))
         return
     await state.set_state(RegisterChat.waiting)
-    await message.answer(
-        t("register_bot_title", language),
-        reply_markup=await bot_selection_keyboard(reaction_bots or []),
-    )
+    parts = [t("register_usage", language)]
+    bots = reaction_bots or []
+    if bots:
+        parts.append(t("register_add_bots", language))
+        parts.extend(await _bot_lines(bots))
+    await message.answer("\n\n".join(parts))
 
 
 
