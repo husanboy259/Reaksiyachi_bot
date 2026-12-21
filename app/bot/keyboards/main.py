@@ -10,11 +10,11 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
+    KeyboardButtonRequestChat,
     ReplyKeyboardMarkup,
 )
 
 from app.core.i18n import t
-from app.database.models import Chat
 
 MENU_BUTTON_KEYS: tuple[str, ...] = (
     "btn_dashboard",
@@ -80,26 +80,25 @@ async def bot_selection_keyboard(bots: list[Bot]) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=[[item] for item in buttons])
 
 
-def channel_selection_keyboard(
-    chats: list[Chat], bot_index: int, language: str
-) -> InlineKeyboardMarkup:
-    rows = [
-        [
-            InlineKeyboardButton(
-                text=f"📢 {chat.title[:40]}",
-                callback_data=f"botchat:{bot_index}:{chat.id}",
-            )
-        ]
-        for chat in chats
-    ]
-    rows.append(
-        [
-            InlineKeyboardButton(
-                text=t("btn_back", language), callback_data="botlist:"
-            )
-        ]
+def chat_request_keyboard(language: str) -> ReplyKeyboardMarkup:
+    return ReplyKeyboardMarkup(
+        keyboard=[
+            [
+                KeyboardButton(
+                    text=t("btn_select_chat", language),
+                    request_chat=KeyboardButtonRequestChat(
+                        request_id=1,
+                        chat_is_channel=True,
+                        chat_is_created=True,
+                        request_title=True,
+                        request_username=True,
+                    ),
+                )
+            ]
+        ],
+        resize_keyboard=True,
+        one_time_keyboard=True,
     )
-    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def admin_commands_keyboard(language: str) -> InlineKeyboardMarkup:

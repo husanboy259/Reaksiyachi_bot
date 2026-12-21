@@ -8,14 +8,16 @@ from html import escape
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, Message
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import (
     MENU_BUTTON_KEYS,
     admin_commands_keyboard,
     bot_selection_keyboard,
-    channel_selection_keyboard,
+    chat_request_keyboard,
     language_menu,
     main_menu,
 )
@@ -31,9 +33,13 @@ from app.database.repositories import (
     UserRepository,
 )
 from app.services.analytics_service import AnalyticsService
-from app.services.reaction_service import ReactionService
+from app.services.monitoring_service import MonitoringService
 
 router = Router(name="common")
+
+
+class SelectChat(StatesGroup):
+    waiting = State()
 
 
 def user_language(db_user: User | None) -> str:
@@ -225,7 +231,7 @@ async def handle_bot_list(
 @router.callback_query(F.data.regexp(r"^bot:\d+$"))
 async def handle_bot_selection(
     callback: CallbackQuery,
-    session: AsyncSession,
+    state: FSMContext,
     db_user: User | None = None,
     reaction_bots: list[Bot] | None = None,
 ) -> None:
@@ -240,55 +246,63 @@ async def handle_bot_selection(
         await callback.message.answer(t("bot_not_available", language))
         return
 
-    chats = await ChatRepository(session).list_for_owner(
-        _callback_owner_id(callback, db_user), kind="channel"
-    )
-    if not chats:
-        await callback.message.answer(
-            t("no_my_channels", language),
-            reply_markup=await bot_selection_keyboard(bots),
-        )
-        return
-
+    await state.set_state(SelectChat.waiting)
+    await state.update_data(bot_index=index)
     await callback.message.answer(
-        t("my_channels_title", language, count=len(chats)),
-        reply_markup=channel_selection_keyboard(chats, index, language),
+        t("select_chat_prompt", language),
+        reply_markup=chat_request_keyboard(language),
     )
 
 
-@router.callback_query(F.data.regexp(r"^botchat:\d+:\d+$"))
-async def handle_bot_chat_selection(
-    callback: CallbackQuery,
+@router.message(F.chat_shared, SelectChat.waiting)
+async def handle_shared_chat(
+    message: Message,
+    state: FSMContext,
     session: AsyncSession,
     db_user: User | None = None,
     reaction_bots: list[Bot] | None = None,
 ) -> None:
-    await callback.answer()
     language = user_language(db_user)
-    if callback.message is None:
-        return
-
-    _, raw_index, raw_chat_id = (callback.data or "").split(":")
-    index = int(raw_index)
+    data = await state.get_data()
+    await state.clear()
+    index = int(data.get("bot_index", -1))
     bots = reaction_bots or []
-    if index >= len(bots):
-        await callback.message.answer(t("bot_not_available", language))
+
+    if index < 0 or index >= len(bots):
+        await message.answer(
+            t("bot_not_available", language), reply_markup=ReplyKeyboardRemove()
+        )
         return
 
-    chats_repo = ChatRepository(session)
-    chat = await chats_repo.get(int(raw_chat_id))
-    owner_id = _callback_owner_id(callback, db_user)
-    if chat is None or chat.owner_id != owner_id:
-        await callback.message.answer(t("not_found", language))
+    shared = message.chat_shared
+    owner_id = db_user.id if db_user is not None else message.from_user.id
+    existing = await ChatRepository(session).get_by_telegram_id(shared.chat_id)
+    if existing is not None and existing.owner_id not in (None, owner_id):
+        await message.answer(
+            t("not_found", language), reply_markup=ReplyKeyboardRemove()
+        )
         return
 
     bot = bots[index]
-    ok, reason = await ReactionService(bot).check_permissions(
-        chat.telegram_id, chat.kind
-    )
-    if not ok:
-        await callback.message.answer(
-            t("register_failed", language, reason=escape(reason))
+    service = MonitoringService(session, [bot])
+    try:
+        chat = await service.register_chat(shared.chat_id, owner_id)
+    except PermissionError:
+        await message.answer(
+            t("register_failed", language, reason=t("not_admin_chat", language)),
+            reply_markup=ReplyKeyboardRemove(),
+        )
+        return
+    except TelegramAPIError as exc:
+        await message.answer(
+            t("register_failed", language, reason=escape(str(exc))),
+            reply_markup=ReplyKeyboardRemove(),
+        )
+        return
+    except Exception as exc:  # pragma: no cover - defensive
+        await message.answer(
+            t("register_failed", language, reason=escape(str(exc))),
+            reply_markup=ReplyKeyboardRemove(),
         )
         return
 
@@ -306,25 +320,23 @@ async def handle_bot_chat_selection(
         username=username,
     )
     await AuditRepository(session).record(
-        user_id=callback.from_user.id,
+        user_id=message.from_user.id,
         action="chat.bot.add",
         details=f"{chat.telegram_id} {label}",
     )
     await session.commit()
-
-    chats = await chats_repo.list_for_owner(owner_id, kind="channel")
-    await callback.message.answer(
+    await message.answer(
         t(
             "bot_channel_added",
             language,
             bot=escape(label.lstrip("@")),
             chat=escape(chat.title),
         ),
-        reply_markup=channel_selection_keyboard(chats, index, language),
+        reply_markup=ReplyKeyboardRemove(),
     )
 
 
-@router.message(F.text)
+@router.message(F.text, ~F.chat_shared)
 async def handle_menu(
     message: Message,
     session: AsyncSession,

@@ -3,7 +3,7 @@ from app.bot.keyboards.main import (
     admin_commands_keyboard,
     approval_keyboard,
     bot_selection_keyboard,
-    channel_selection_keyboard,
+    chat_request_keyboard,
     language_menu,
     main_menu,
 )
@@ -13,7 +13,7 @@ __all__ = [
     "admin_commands_keyboard",
     "approval_keyboard",
     "bot_selection_keyboard",
-    "channel_selection_keyboard",
+    "chat_request_keyboard",
     "language_menu",
     "main_menu",
 ]
