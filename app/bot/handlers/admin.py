@@ -14,6 +14,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.keyboards import bot_selection_keyboard
 from app.core.config import settings
 from app.core.constants import ReactionStatus, is_valid_reaction
 from app.core.i18n import t
@@ -98,6 +99,10 @@ async def start_register(
     if bots:
         parts.append(t("register_add_bots", language))
         parts.extend(await _bot_lines(bots))
+        await message.answer(
+            "\n\n".join(parts), reply_markup=await bot_selection_keyboard(bots)
+        )
+        return
     await message.answer("\n\n".join(parts))
 
 
