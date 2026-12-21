@@ -103,6 +103,20 @@ async def _bot_lines(bots: list[Bot]) -> list[str]:
     )
 
 
+async def _bot_lines(bots: list[Bot]) -> list[str]:
+    async def line(index: int, bot: Bot) -> str:
+        try:
+            me = await bot.get_me()
+        except TelegramAPIError:
+            return f"{index}. <code>{bot.id}</code>"
+        label = f"@{escape(me.username)}" if me.username else f"<code>{me.id}</code>"
+        return f"{index}. {label}"
+
+    return await asyncio.gather(
+        *(line(index, bot) for index, bot in enumerate(bots, start=1))
+    )
+
+
 @router.message(CommandStart())
 async def handle_start(
     message: Message,
@@ -115,12 +129,8 @@ async def handle_start(
     menu = main_menu(language, is_admin=_is_admin(db_user))
     if bots:
         parts.append(t("bot_list_title", language, count=len(bots)))
+        parts.extend(await _bot_lines(bots))
         parts.append(t("bot_list_hint", language))
-        await message.answer(
-            "\n\n".join(parts), reply_markup=await bot_selection_keyboard(bots)
-        )
-        await message.answer(t("menu_hint", language), reply_markup=menu)
-        return
     parts.append(t("menu_hint", language))
     await message.answer("\n\n".join(parts), reply_markup=menu)
 

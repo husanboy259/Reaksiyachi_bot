@@ -228,22 +228,16 @@ async def test_approval_answers_callback_immediately(session) -> None:
     assert "3/3" in message.answers[0]
 
 
-async def test_start_shows_all_configured_bots_as_buttons() -> None:
+async def test_start_shows_all_configured_bot_usernames() -> None:
     bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 11)]
     message = FakeMessage("/start")
 
     await handle_start(message, _db_user(1001), reaction_bots=bots)
 
-    markup = message.reply_markups[0]
-    buttons = [button for row in markup.inline_keyboard for button in row]
-    assert "10 ta" in message.answers[0]
-    assert [button.callback_data for button in buttons] == [
-        f"bot:{index}" for index in range(10)
-    ]
-    assert all(
-        f"@reaksiyachi_{index}" in button.text
-        for index, button in enumerate(buttons, start=1)
-    )
+    text = message.answers[0]
+    assert "10 ta" in text
+    assert all(f"@reaksiyachi_{index}" in text for index in range(1, 11))
+    assert not any(hasattr(m, "inline_keyboard") for m in message.reply_markups)
 
 
 async def test_register_shows_instructions_and_username_buttons_only() -> None:
