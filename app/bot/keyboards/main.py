@@ -2,6 +2,10 @@
 
 from __future__ import annotations
 
+import asyncio
+
+from aiogram import Bot
+from aiogram.exceptions import TelegramAPIError
 from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
@@ -10,6 +14,7 @@ from aiogram.types import (
 )
 
 from app.core.i18n import t
+from app.database.models import Chat
 
 MENU_BUTTON_KEYS: tuple[str, ...] = (
     "btn_dashboard",
@@ -55,6 +60,46 @@ def language_menu(language: str) -> InlineKeyboardMarkup:
             ]
         ]
     )
+
+
+async def bot_selection_keyboard(bots: list[Bot]) -> InlineKeyboardMarkup:
+    async def button(index: int, bot: Bot) -> InlineKeyboardButton:
+        try:
+            me = await bot.get_me()
+        except TelegramAPIError:
+            label = f"Bot {index + 1}"
+        else:
+            label = f"@{me.username}" if me.username else f"Bot {me.id}"
+        return InlineKeyboardButton(
+            text=f"{index + 1}. {label}", callback_data=f"bot:{index}"
+        )
+
+    buttons = await asyncio.gather(
+        *(button(index, bot) for index, bot in enumerate(bots))
+    )
+    return InlineKeyboardMarkup(inline_keyboard=[[item] for item in buttons])
+
+
+def channel_selection_keyboard(
+    chats: list[Chat], bot_index: int, language: str
+) -> InlineKeyboardMarkup:
+    rows = [
+        [
+            InlineKeyboardButton(
+                text=f"📢 {chat.title[:40]}",
+                callback_data=f"botchat:{bot_index}:{chat.id}",
+            )
+        ]
+        for chat in chats
+    ]
+    rows.append(
+        [
+            InlineKeyboardButton(
+                text=t("btn_back", language), callback_data="botlist:"
+            )
+        ]
+    )
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def admin_commands_keyboard(language: str) -> InlineKeyboardMarkup:

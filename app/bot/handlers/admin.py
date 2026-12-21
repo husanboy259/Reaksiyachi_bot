@@ -13,6 +13,7 @@ from aiogram.types import CallbackQuery, Message
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.bot.keyboards import bot_selection_keyboard
 from app.core.config import settings
 from app.core.constants import ReactionStatus, is_valid_reaction
 from app.core.i18n import t
@@ -50,8 +51,8 @@ def is_manager(db_user: User | None, user_id: int | None) -> bool:
 
 
 def _language(db_user: User | None) -> str:
-    from app.core.config import settings
     from app.core.i18n import resolve_language
+
 
     if db_user is not None:
         return resolve_language(db_user.language)
@@ -68,14 +69,21 @@ async def _reply_callback(callback: CallbackQuery, text: str) -> None:
 
 @router.message(Command("register"))
 async def start_register(
-    message: Message, state: FSMContext, db_user: User | None = None
+    message: Message,
+    state: FSMContext,
+    db_user: User | None = None,
+    reaction_bots: list[Bot] | None = None,
 ) -> None:
     language = _language(db_user)
     if not is_admin(db_user, message.from_user.id if message.from_user else None):
         await message.answer(t("admin_only", language))
         return
     await state.set_state(RegisterChat.waiting)
-    await message.answer(t("register_usage", language))
+    await message.answer(
+        t("register_bot_title", language),
+        reply_markup=await bot_selection_keyboard(reaction_bots or []),
+    )
+
 
 
 @router.message(RegisterChat.waiting, F.text & ~F.text.startswith("/"))

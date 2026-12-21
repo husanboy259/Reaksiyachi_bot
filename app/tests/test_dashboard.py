@@ -8,10 +8,13 @@ from app.bot.handlers.admin import (
     manage_user,
     resolve_log_command,
     save_config,
+    start_register,
 )
 from app.bot.handlers.channel import _notify_approval
 from app.bot.handlers.common import (
     handle_admin_command,
+    handle_bot_chat_selection,
+    handle_bot_selection,
     handle_history,
     handle_menu,
     handle_start,
@@ -20,6 +23,7 @@ from app.bot.handlers.common import (
 from app.bot.keyboards.main import main_menu
 from app.core.i18n import t
 from app.database.repositories import (
+    ChatBotRepository,
     ChatRepository,
     ReactionLogRepository,
     SettingsRepository,
@@ -54,6 +58,17 @@ class FakeCallback:
 
     async def answer(self, text: str = "", show_alert: bool = False) -> None:
         self.answers.append((text, show_alert))
+
+
+class FakeState:
+    def __init__(self) -> None:
+        self.value: object | None = None
+
+    async def set_state(self, value: object) -> None:
+        self.value = value
+
+    async def clear(self) -> None:
+        self.value = None
 
 
 def _db_user(user_id: int, *, admin: bool = True):
@@ -183,15 +198,75 @@ async def test_approval_answers_callback_immediately(session) -> None:
     assert "3/3" in message.answers[0]
 
 
-async def test_start_lists_all_configured_bot_usernames() -> None:
+async def test_start_shows_all_configured_bots_as_buttons() -> None:
     bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 11)]
     message = FakeMessage("/start")
 
     await handle_start(message, _db_user(1001), reaction_bots=bots)
 
-    text = message.answers[0]
-    assert "10 ta" in text
-    assert all(f"@reaksiyachi_{index}" in text for index in range(1, 11))
+    markup = message.reply_markups[0]
+    buttons = [button for row in markup.inline_keyboard for button in row]
+    assert "10 ta" in message.answers[0]
+    assert [button.callback_data for button in buttons] == [
+        f"bot:{index}" for index in range(10)
+    ]
+    assert all(
+        f"@reaksiyachi_{index}" in button.text
+        for index, button in enumerate(buttons, start=1)
+    )
+
+
+async def test_register_without_args_shows_bot_buttons() -> None:
+    bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 4)]
+    message = FakeMessage("/register")
+    state = FakeState()
+
+    await start_register(message, state, _db_user(1001), reaction_bots=bots)
+
+    buttons = [
+        button
+        for row in message.reply_markups[0].inline_keyboard
+        for button in row
+    ]
+    assert state.value is not None
+    assert len(buttons) == 3
+    assert buttons[0].callback_data == "bot:0"
+
+
+async def test_bot_button_shows_own_channels_and_adds_selected_bot(session) -> None:
+    chat = await ChatRepository(session).register(
+        telegram_id=-10101, title="My Button Channel", kind="channel", owner_id=1001
+    )
+    await ChatRepository(session).register(
+        telegram_id=-10102, title="Other Channel", kind="channel", owner_id=2002
+    )
+    await session.commit()
+    bots = [FakeBot(username="firstbot"), FakeBot(username="secondbot")]
+    message = FakeMessage("")
+    callback = FakeCallback("bot:1", message)
+
+    await handle_bot_selection(
+        callback, session, _db_user(1001, admin=False), reaction_bots=bots
+    )
+
+    buttons = [
+        button
+        for row in message.reply_markups[0].inline_keyboard
+        for button in row
+    ]
+    assert "Mening kanallarim" in message.answers[0]
+    assert any("My Button Channel" in button.text for button in buttons)
+    assert not any("Other Channel" in button.text for button in buttons)
+    assert f"botchat:1:{chat.id}" in [button.callback_data for button in buttons]
+
+    callback = FakeCallback(f"botchat:1:{chat.id}", message)
+    await handle_bot_chat_selection(
+        callback, session, _db_user(1001, admin=False), reaction_bots=bots
+    )
+
+    links = await ChatBotRepository(session).bot_indices(chat.id)
+    assert links == [1]
+    assert "secondbot" in message.answers[-1]
 
 
 async def test_manage_chat_updates_mode(session) -> None:

@@ -1,4 +1,4 @@
-from app.database.repositories import ChatRepository
+from app.database.repositories import ChatBotRepository, ChatRepository
 from app.services.monitoring_service import MonitoringService
 from app.tests.conftest import FakeBot
 
@@ -82,6 +82,21 @@ async def test_auto_mode_rotates_five_reaction_types(session, monkeypatch) -> No
     assert all(item[1] == 79 for item in sent)
     assert len({item[2] for item in sent}) == 5
     assert len((result.emoji or "").split()) == 5
+
+
+async def test_auto_mode_uses_only_selected_bots(session) -> None:
+    bots = [FakeBot(), FakeBot()]
+    service = MonitoringService(session, bots)
+    chat = await service.register_chat(-1001234567890, owner_id=111)
+    await ChatBotRepository(session).add(chat.id, 1)
+    chat.reaction_mode = "auto"
+    await session.commit()
+
+    result = await service.process_post(chat.telegram_id, 77)
+
+    assert result.status == "success"
+    assert bots[0].sent == []
+    assert bots[1].sent and bots[1].sent[0][1] == 77
 
 
 async def test_duplicate_post_is_skipped(session) -> None:

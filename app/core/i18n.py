@@ -17,7 +17,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Telegram Bot API orqali reaksiya bildiradi."
         ),
         "bot_list_title": "🤖 Botlar ({count} ta):",
-        "bot_list_hint": "Guruhga qo‘shish uchun username’lardan foydalaning.",
+        "bot_list_hint": "Botni tanlang yoki @username yuboring.",
+        "register_bot_title": "🤖 Qaysi botni kanalga qo‘shmoqchisiz?\nYoki @username yuboring.",
+        "my_channels_title": "📢 Mening kanallarim ({count} ta):",
+        "no_my_channels": "Sizda kanal yo‘q. Avval /register orqali qo‘shing.",
+        "bot_channel_added": "✅ @{bot} <b>{chat}</b> kanaliga qo‘shildi.",
+        "bot_not_available": "❌ Bu bot topilmadi yoki sozlanmagan.",
         "menu_hint": "Quyidagi menyudan kerakli bo‘limni tanlang.",
         "help": (
             "<b>Yordam</b>\n\n"
@@ -117,7 +122,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "через официальный Telegram Bot API."
         ),
         "bot_list_title": "🤖 Боты ({count}):",
-        "bot_list_hint": "Используйте usernames, чтобы добавить ботов в группу.",
+        "bot_list_hint": "Выберите бота или отправьте @username.",
+        "register_bot_title": "🤖 Какого бота добавить в канал?\nИли отправьте @username.",
+        "my_channels_title": "📢 Мои каналы ({count}):",
+        "no_my_channels": "У вас нет каналов. Сначала добавьте их через /register.",
+        "bot_channel_added": "✅ @{bot} добавлен в канал <b>{chat}</b>.",
+        "bot_not_available": "❌ Этот бот не найден или не настроен.",
         "menu_hint": "Выберите нужный раздел в меню ниже.",
         "help": (
             "<b>Помощь</b>\n\n"
@@ -217,7 +227,12 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "the official Telegram Bot API."
         ),
         "bot_list_title": "🤖 Bots ({count}):",
-        "bot_list_hint": "Use the usernames to add the bots to your group.",
+        "bot_list_hint": "Pick a bot or send @username.",
+        "register_bot_title": "🤖 Which bot should be added to a channel?\nOr send @username.",
+        "my_channels_title": "📢 My channels ({count}):",
+        "no_my_channels": "You have no channels. Add one with /register first.",
+        "bot_channel_added": "✅ @{bot} added to channel <b>{chat}</b>.",
+        "bot_not_available": "❌ This bot was not found or is not configured.",
         "menu_hint": "Pick a section from the menu below.",
         "help": (
             "<b>Help</b>\n\n"

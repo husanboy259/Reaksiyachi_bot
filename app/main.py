@@ -49,14 +49,14 @@ async def _serve_healthz(port: int) -> None:
 
 async def _run() -> None:
     configure_logging()
-    await init_db()
     health_task: asyncio.Task[None] | None = None
     port = _health_port()
     if port is not None:
         health_task = asyncio.create_task(_serve_healthz(port))
         logger.info("Health server listening on port %s", port)
-    logger.info("Starting Telegram bot")
     try:
+        await init_db()
+        logger.info("Starting Telegram bot")
         await run_bot()
     finally:
         if health_task is not None:

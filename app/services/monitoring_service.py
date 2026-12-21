@@ -14,6 +14,7 @@ from app.core.constants import DEFAULT_REACTIONS, ReactionMode, ReactionStatus
 from app.core.logging import get_logger
 from app.database.models import Chat, ReactionLog
 from app.database.repositories import (
+    ChatBotRepository,
     ChatRepository,
     ReactionLogRepository,
     ReactionRepository,
@@ -45,11 +46,30 @@ class MonitoringService:
         self.reaction_service = ReactionService(self.bots)
         self.last_result: ReactResult | None = None
         self.chats = ChatRepository(session)
+        self.chat_bots = ChatBotRepository(session)
         self.reactions = ReactionRepository(session)
         self.logs = ReactionLogRepository(session)
 
-    def _variant_count(self) -> int:
-        return max(1, min(settings.reaction_variants, len(self.bots)))
+    def _variant_count(self, bot_count: int | None = None) -> int:
+        count = bot_count if bot_count is not None else len(self.bots)
+        return max(1, min(settings.reaction_variants, count))
+
+    async def _bots_for_chat(self, chat: Chat) -> list[Bot]:
+        indices = await self.chat_bots.bot_indices(chat.id)
+        if not indices:
+            return self.bots
+        selected = [
+            self.bots[index]
+            for index in indices
+            if 0 <= index < len(self.bots)
+        ]
+        return selected or self.bots
+
+    async def _service_for_log(self, log: ReactionLog) -> ReactionService:
+        chat = await self.chats.get_by_telegram_id(log.telegram_chat_id)
+        bots = await self._bots_for_chat(chat) if chat is not None else self.bots
+        self.reaction_service = ReactionService(bots)
+        return self.reaction_service
 
     @staticmethod
     def _emoji_list(value: str) -> list[str]:
@@ -97,7 +117,9 @@ class MonitoringService:
         if await self.logs.already_reacted(telegram_chat_id, message_id):
             return PostResult(status=ReactionStatus.SKIPPED, chat=chat)
 
-        emojis = await self.reactions.pick_many(chat.id, self._variant_count())
+        bots = await self._bots_for_chat(chat)
+        self.reaction_service = ReactionService(bots)
+        emojis = await self.reactions.pick_many(chat.id, self._variant_count(len(bots)))
         emoji = " ".join(emojis)
 
         if chat.reaction_mode == ReactionMode.AUTO:
@@ -176,7 +198,8 @@ class MonitoringService:
             return None
 
         emojis = self._emoji_list(log.emoji)
-        result = await self.reaction_service.send_reaction(
+        service = await self._service_for_log(log)
+        result = await service.send_reaction(
             log.telegram_chat_id, log.message_id, emojis
         )
         self.last_result = result
@@ -200,7 +223,8 @@ class MonitoringService:
         if log is None:
             return None
         emojis = self._emoji_list(log.emoji)
-        result = await self.reaction_service.send_reaction(
+        service = await self._service_for_log(log)
+        result = await service.send_reaction(
             log.telegram_chat_id, log.message_id, emojis
         )
         self.last_result = result
