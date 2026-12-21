@@ -85,7 +85,7 @@ def chat_request_keyboard(language: str) -> ReplyKeyboardMarkup:
         keyboard=[
             [
                 KeyboardButton(
-                    text=t("btn_select_chat", language),
+                    text=t("btn_select_channel", language),
                     request_chat=KeyboardButtonRequestChat(
                         request_id=1,
                         chat_is_channel=True,
@@ -94,7 +94,18 @@ def chat_request_keyboard(language: str) -> ReplyKeyboardMarkup:
                         request_username=True,
                     ),
                 )
-            ]
+            ],
+            [
+                KeyboardButton(
+                    text=t("btn_select_group", language),
+                    request_chat=KeyboardButtonRequestChat(
+                        request_id=2,
+                        chat_is_channel=False,
+                        request_title=True,
+                        request_username=True,
+                    ),
+                )
+            ],
         ],
         resize_keyboard=True,
         one_time_keyboard=True,

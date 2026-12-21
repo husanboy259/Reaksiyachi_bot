@@ -284,11 +284,14 @@ async def test_bot_button_requests_telegram_chat_selection() -> None:
         callback, state, _db_user(1001, admin=False), reaction_bots=bots
     )
 
-    button = message.reply_markups[0].keyboard[0][0]
+    channel = message.reply_markups[0].keyboard[0][0]
+    group = message.reply_markups[0].keyboard[1][0]
     assert message.answers == [t("select_chat_prompt", "uz")]
-    assert button.text == t("btn_select_chat", "uz")
-    assert button.request_chat.chat_is_channel is True
-    assert button.request_chat.chat_is_created is True
+    assert channel.text == t("btn_select_channel", "uz")
+    assert channel.request_chat.chat_is_channel is True
+    assert channel.request_chat.chat_is_created is True
+    assert group.text == t("btn_select_group", "uz")
+    assert group.request_chat.chat_is_channel is False
     assert state.data == {"bot_index": 1}
 
 
