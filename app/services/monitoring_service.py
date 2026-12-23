@@ -14,7 +14,6 @@ from app.core.constants import DEFAULT_REACTIONS, ReactionMode, ReactionStatus
 from app.core.logging import get_logger
 from app.database.models import Chat, ReactionLog
 from app.database.repositories import (
-    ChatBotRepository,
     ChatRepository,
     ReactionLogRepository,
     ReactionRepository,
@@ -46,7 +45,6 @@ class MonitoringService:
         self.reaction_service = ReactionService(self.bots)
         self.last_result: ReactResult | None = None
         self.chats = ChatRepository(session)
-        self.chat_bots = ChatBotRepository(session)
         self.reactions = ReactionRepository(session)
         self.logs = ReactionLogRepository(session)
 
@@ -55,20 +53,10 @@ class MonitoringService:
         return max(1, min(settings.reaction_variants, count))
 
     async def _bots_for_chat(self, chat: Chat) -> list[Bot]:
-        indices = await self.chat_bots.bot_indices(chat.id)
-        if not indices:
-            return self.bots
-        selected = [
-            self.bots[index]
-            for index in indices
-            if 0 <= index < len(self.bots)
-        ]
-        return selected or self.bots
+        return self.bots
 
     async def _service_for_log(self, log: ReactionLog) -> ReactionService:
-        chat = await self.chats.get_by_telegram_id(log.telegram_chat_id)
-        bots = await self._bots_for_chat(chat) if chat is not None else self.bots
-        self.reaction_service = ReactionService(bots)
+        self.reaction_service = ReactionService(self.bots)
         return self.reaction_service
 
     @staticmethod

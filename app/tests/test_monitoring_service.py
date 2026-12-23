@@ -84,7 +84,7 @@ async def test_auto_mode_rotates_five_reaction_types(session, monkeypatch) -> No
     assert len((result.emoji or "").split()) == 5
 
 
-async def test_auto_mode_uses_only_selected_bots(session) -> None:
+async def test_auto_mode_uses_all_bots_despite_legacy_link(session) -> None:
     bots = [FakeBot(), FakeBot()]
     service = MonitoringService(session, bots)
     chat = await service.register_chat(-1001234567890, owner_id=111)
@@ -95,8 +95,7 @@ async def test_auto_mode_uses_only_selected_bots(session) -> None:
     result = await service.process_post(chat.telegram_id, 77)
 
     assert result.status == "success"
-    assert bots[0].sent == []
-    assert bots[1].sent and bots[1].sent[0][1] == 77
+    assert all(bot.sent and bot.sent[0][1] == 77 for bot in bots)
 
 
 async def test_duplicate_post_is_skipped(session) -> None:
