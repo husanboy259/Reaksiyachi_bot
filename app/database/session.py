@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from urllib.parse import urlparse
 
 from sqlalchemy.ext.asyncio import (
@@ -65,6 +66,29 @@ async def init_db() -> None:
         )
         raise
     logger.info("Database schema ensured")
+
+
+@asynccontextmanager
+async def polling_lock(key: int) -> AsyncIterator[None]:
+    """Hold a PostgreSQL advisory lock so only one instance polls Telegram."""
+
+    if engine.dialect.name != "postgresql":
+        yield
+        return
+
+    async with engine.connect() as conn:
+        raw_conn = await conn.get_raw_connection()
+        pg_conn = raw_conn.driver_connection
+        logger.info("Waiting for polling advisory lock %s", key)
+        await pg_conn.execute("SELECT pg_advisory_lock($1)", key)
+        logger.info("Polling advisory lock %s acquired", key)
+        try:
+            yield
+        finally:
+            try:
+                await pg_conn.execute("SELECT pg_advisory_unlock($1)", key)
+            except Exception:  # pragma: no cover - defensive
+                logger.warning("Failed to release polling advisory lock %s", key)
 
 
 async def dispose_engine() -> None:

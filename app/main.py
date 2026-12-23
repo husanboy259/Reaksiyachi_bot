@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import os
 
 import httpx
@@ -10,8 +11,9 @@ import uvicorn
 from fastapi import FastAPI
 
 from app.bot import run_bot
+from app.core.config import settings
 from app.core.logging import configure_logging, get_logger
-from app.database.session import dispose_engine, init_db
+from app.database.session import dispose_engine, init_db, polling_lock
 
 logger = get_logger(__name__)
 
@@ -63,6 +65,14 @@ def _keep_alive_interval() -> float:
         return 120.0
 
 
+def _polling_lock_key() -> int:
+    tokens = settings.bot_token_list
+    if not tokens:
+        return 0
+    digest = hashlib.sha256(tokens[0].encode()).digest()
+    return int.from_bytes(digest[:8], "big") & ((1 << 63) - 1)
+
+
 async def _keep_awake(url: str, interval: float) -> None:
     async with httpx.AsyncClient(timeout=10.0) as client:
         while True:
@@ -95,8 +105,9 @@ async def _run() -> None:
         )
     try:
         await init_db()
-        logger.info("Starting Telegram bot")
-        await run_bot()
+        async with polling_lock(_polling_lock_key()):
+            logger.info("Starting Telegram bot")
+            await run_bot()
     finally:
         for task in tasks:
             task.cancel()

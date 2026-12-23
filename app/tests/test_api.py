@@ -4,7 +4,15 @@ from types import SimpleNamespace
 import pytest
 from httpx import ASGITransport, AsyncClient
 
-from app.main import _health_port, _keep_alive_interval, _keep_alive_url, _keep_awake, app
+from app.database.session import polling_lock
+from app.main import (
+    _health_port,
+    _keep_alive_interval,
+    _keep_alive_url,
+    _keep_awake,
+    _polling_lock_key,
+    app,
+)
 
 
 def test_health_port_from_render_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -66,6 +74,28 @@ async def test_keep_awake_pings_healthz(monkeypatch: pytest.MonkeyPatch) -> None
     with pytest.raises(asyncio.CancelledError):
         await task
     assert client.urls
+
+
+def test_polling_lock_key_is_stable(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(
+        "app.main.settings", SimpleNamespace(bot_token_list=["123456:token-a"])
+    )
+    first = _polling_lock_key()
+    assert first == _polling_lock_key()
+    assert 0 < first < (1 << 63)
+
+    monkeypatch.setattr(
+        "app.main.settings", SimpleNamespace(bot_token_list=["123456:token-b"])
+    )
+    assert _polling_lock_key() != first
+
+    monkeypatch.setattr("app.main.settings", SimpleNamespace(bot_token_list=[]))
+    assert _polling_lock_key() == 0
+
+
+async def test_polling_lock_is_noop_on_sqlite(session) -> None:
+    async with polling_lock(1):
+        pass
 
 
 async def test_healthz_is_public() -> None:
