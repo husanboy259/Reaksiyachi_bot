@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import os
 
+import httpx
 import uvicorn
 from fastapi import FastAPI
 
@@ -47,21 +48,59 @@ async def _serve_healthz(port: int) -> None:
     await uvicorn.Server(config).serve()
 
 
+def _keep_alive_url() -> str | None:
+    url = os.getenv("KEEP_ALIVE_URL") or os.getenv("RENDER_EXTERNAL_URL")
+    if not url:
+        return None
+    return url.rstrip("/") + "/healthz"
+
+
+def _keep_alive_interval() -> float:
+    value = os.getenv("KEEP_ALIVE_INTERVAL", "120")
+    try:
+        return max(30.0, float(value))
+    except ValueError:
+        return 120.0
+
+
+async def _keep_awake(url: str, interval: float) -> None:
+    async with httpx.AsyncClient(timeout=10.0) as client:
+        while True:
+            try:
+                response = await client.get(url)
+                logger.debug("Keep-alive ping %s -> %s", url, response.status_code)
+            except httpx.HTTPError as exc:
+                logger.warning("Keep-alive ping to %s failed: %s", url, exc)
+            await asyncio.sleep(interval)
+
+
 async def _run() -> None:
     configure_logging()
-    health_task: asyncio.Task[None] | None = None
+    tasks: list[asyncio.Task[None]] = []
     port = _health_port()
     if port is not None:
-        health_task = asyncio.create_task(_serve_healthz(port))
+        tasks.append(asyncio.create_task(_serve_healthz(port), name="healthz"))
         logger.info("Health server listening on port %s", port)
+    keep_url = _keep_alive_url()
+    if keep_url is not None:
+        tasks.append(
+            asyncio.create_task(
+                _keep_awake(keep_url, _keep_alive_interval()), name="keep-alive"
+            )
+        )
+        logger.info("Keep-alive ping enabled for %s every %ss", keep_url, _keep_alive_interval())
+    elif port is not None:
+        logger.warning(
+            "Set RENDER_EXTERNAL_URL or KEEP_ALIVE_URL to stop Render free Web Service from sleeping"
+        )
     try:
         await init_db()
         logger.info("Starting Telegram bot")
         await run_bot()
     finally:
-        if health_task is not None:
-            health_task.cancel()
-            await asyncio.gather(health_task, return_exceptions=True)
+        for task in tasks:
+            task.cancel()
+        await asyncio.gather(*tasks, return_exceptions=True)
         await dispose_engine()
         logger.info("Application stopped")
 
