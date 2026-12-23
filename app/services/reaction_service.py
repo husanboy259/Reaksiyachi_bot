@@ -11,7 +11,7 @@ from dataclasses import dataclass
 
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest, TelegramRetryAfter
-from aiogram.types import ReactionTypeEmoji
+from aiogram.types import ReactionType, ReactionTypeCustomEmoji, ReactionTypeEmoji
 
 from app.core.constants import is_valid_reaction
 from app.core.logging import get_logger
@@ -72,6 +72,27 @@ class ReactionService:
 
         return False, f"unsupported chat type: {kind}"
 
+    @staticmethod
+    def _reaction_key(reaction: ReactionType) -> str:
+        if isinstance(reaction, ReactionTypeEmoji):
+            return f"emoji:{reaction.emoji}"
+        if isinstance(reaction, ReactionTypeCustomEmoji):
+            return f"custom:{reaction.custom_emoji_id}"
+        return str(reaction)
+
+    async def _allowed_reactions(self, chat_id: int) -> list[ReactionType]:
+        try:
+            chat = await self.bot.get_chat(chat_id)
+        except TelegramAPIError as exc:
+            logger.warning("Could not read allowed reactions for %s: %s", chat_id, exc)
+            return []
+        available = getattr(chat, "available_reactions", None) or []
+        return [
+            item
+            for item in available
+            if isinstance(item, (ReactionTypeEmoji, ReactionTypeCustomEmoji))
+        ]
+
     async def send_reaction(
         self, chat_id: int, message_id: int, emoji: str | list[str]
     ) -> ReactResult:
@@ -83,20 +104,30 @@ class ReactionService:
             return ReactResult(
                 False, f"unsupported reaction: {', '.join(invalid)}", 0, len(self.bots)
             )
+        emojis = list(dict.fromkeys(emojis))[:10]
 
         async def react(index: int, bot: Bot) -> tuple[int, list[str]]:
             bot_errors: list[str] = []
-            for offset in range(len(emojis)):
-                chosen = emojis[(index + offset) % len(emojis)]
+            candidates: list[ReactionType] = [
+                ReactionTypeEmoji(emoji=emojis[(index + offset) % len(emojis)])
+                for offset in range(len(emojis))
+            ]
+            tried: set[str] = set()
+            fallback: list[ReactionType] | None = None
+            for reaction in candidates:
+                key = self._reaction_key(reaction)
+                if key in tried:
+                    continue
+                tried.add(key)
                 try:
                     await bot.set_message_reaction(
                         chat_id=chat_id,
                         message_id=message_id,
-                        reaction=[ReactionTypeEmoji(emoji=chosen)],
+                        reaction=[reaction],
                     )
                     logger.info(
                         "Reacted %s to %s/%s via bot %s",
-                        chosen,
+                        key,
                         chat_id,
                         message_id,
                         bot.id,
@@ -106,6 +137,13 @@ class ReactionService:
                     bot_errors.append(str(exc))
                     if "REACTION_INVALID" not in str(exc).upper():
                         break
+                    if fallback is None:
+                        fallback = await self._allowed_reactions(chat_id)
+                    candidates.extend(
+                        item
+                        for item in fallback
+                        if self._reaction_key(item) not in tried
+                    )
                 except TelegramRetryAfter as exc:
                     logger.warning("Rate limited reacting to %s/%s", chat_id, message_id)
                     bot_errors.append(f"flood control, retry after {exc.retry_after}s")
@@ -121,7 +159,13 @@ class ReactionService:
         )
         successes = sum(outcome[0] for outcome in outcomes)
         errors = [error for outcome in outcomes for error in outcome[1]]
-        error = "; ".join(errors) or None
+        error = "; ".join(dict.fromkeys(errors)) or None
         if successes:
             return ReactResult(True, error, successes, len(self.bots))
+        if error and "REACTION_INVALID" in error.upper():
+            error = (
+                "Reactions are restricted in this chat; enable standard emoji "
+                "reactions or use an allowed custom emoji"
+            )
         return ReactResult(False, error or "all bots failed", 0, len(self.bots))
+

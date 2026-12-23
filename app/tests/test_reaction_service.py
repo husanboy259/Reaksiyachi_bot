@@ -1,6 +1,7 @@
 import pytest
 from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
 from aiogram.methods import SetMessageReaction
+from aiogram.types import ReactionTypeCustomEmoji, ReactionTypeEmoji
 
 from app.core.config import Settings
 from app.services.reaction_service import ReactionService
@@ -59,6 +60,49 @@ async def test_send_reaction_retries_invalid_emoji_with_next_choice() -> None:
 
     assert result.success is True
     assert bot.sent == [(-100, 5, "👍")]
+
+
+async def test_send_reaction_falls_back_to_chat_custom_emoji() -> None:
+    custom = ReactionTypeCustomEmoji(custom_emoji_id="5368324170671202286")
+
+    class RestrictedBot(FakeBot):
+        async def get_chat(self, identifier):
+            chat = await super().get_chat(identifier)
+            chat.available_reactions = [custom]
+            return chat
+
+        async def set_message_reaction(self, chat_id, message_id, reaction) -> None:
+            if isinstance(reaction[0], ReactionTypeEmoji):
+                raise TelegramBadRequest(
+                    SetMessageReaction(chat_id=chat_id, message_id=message_id, reaction=[]),
+                    "Bad Request: REACTION_INVALID",
+                )
+            self.sent.append((chat_id, message_id, reaction[0].custom_emoji_id))
+
+    bot = RestrictedBot()
+    service = ReactionService(bot)
+
+    result = await service.send_reaction(-100, 5, ["🔥", "👍"])
+
+    assert result.success is True
+    assert bot.sent == [(-100, 5, "5368324170671202286")]
+
+
+async def test_send_reaction_explains_restricted_reactions() -> None:
+    class RestrictedBot(FakeBot):
+        async def set_message_reaction(self, chat_id, message_id, reaction) -> None:
+            raise TelegramBadRequest(
+                SetMessageReaction(chat_id=chat_id, message_id=message_id, reaction=[]),
+                "Bad Request: REACTION_INVALID",
+            )
+
+    bot = RestrictedBot()
+    service = ReactionService(bot)
+
+    result = await service.send_reaction(-100, 5, "🔥")
+
+    assert result.success is False
+    assert "restricted" in (result.error or "").lower()
 
 
 async def test_send_reaction_reports_partial_failure() -> None:
