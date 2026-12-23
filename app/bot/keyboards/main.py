@@ -7,6 +7,7 @@ import asyncio
 from aiogram import Bot
 from aiogram.exceptions import TelegramAPIError
 from aiogram.types import (
+    CopyTextButton,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
@@ -62,17 +63,17 @@ def language_menu(language: str) -> InlineKeyboardMarkup:
     )
 
 
-async def bot_selection_keyboard(bots: list[Bot]) -> InlineKeyboardMarkup:
+async def bot_copy_keyboard(bots: list[Bot]) -> InlineKeyboardMarkup:
     async def button(index: int, bot: Bot) -> InlineKeyboardButton:
         try:
             me = await bot.get_me()
         except TelegramAPIError:
             label = f"Bot {index + 1}"
+            copy = label
         else:
             label = f"@{me.username}" if me.username else f"Bot {me.id}"
-        return InlineKeyboardButton(
-            text=f"{index + 1}. {label}", callback_data=f"bot:{index}"
-        )
+            copy = f"@{me.username}" if me.username else label
+        return InlineKeyboardButton(text=label, copy_text=CopyTextButton(text=copy))
 
     buttons = await asyncio.gather(
         *(button(index, bot) for index, bot in enumerate(bots))

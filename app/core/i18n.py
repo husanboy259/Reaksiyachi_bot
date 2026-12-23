@@ -68,8 +68,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Misol: <code>-1001234567890</code> yoki <code>@mychannel</code>\n\n"
             "Bot avval o‘sha chatga admin qilib qo‘shilishi kerak."
         ),
-        "register_add_bots": "Quyidagi botlarni kanalingizga yoki guruhingizga qo‘shing:",
+        "register_add_bots": "Quyidagi @username’larni bosing (nusxalanadi) va har birini kanal/guruhingizga admin qilib qo‘shing:",
         "register_ok": "✅ Chat muvaffaqiyatli ulandi va ruxsatlar tekshirildi.",
+        "reactions_all_bots": "{count} ta bot biriktirildi — har bir postga {count} tagacha reaksiya qo‘yiladi (har bot bitta).",
         "register_failed": "❌ Chatni ulashning imkoni bo‘lmadi: {reason}",
         "not_admin_chat": "Bot bu chatda administrator emas yoki reaksiya huquqi yo‘q.",
         "stats_title": "📈 <b>Statistika</b>",
@@ -178,8 +179,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Пример: <code>-1001234567890</code> или <code>@mychannel</code>\n\n"
             "Бот должен быть добавлен администратором в этот чат."
         ),
-        "register_add_bots": "Добавьте следующих ботов в свой канал или группу:",
+        "register_add_bots": "Нажмите на @username ниже (скопируется) и добавьте каждого бота администратором в канал/группу:",
         "register_ok": "✅ Чат успешно подключён, права проверены.",
+        "reactions_all_bots": "Привязано ботов: {count} — до {count} реакций на пост (по одной от каждого бота).",
         "register_failed": "❌ Не удалось подключить чат: {reason}",
         "not_admin_chat": "Бот не администратор или нет права ставить реакции.",
         "stats_title": "📈 <b>Статистика</b>",
@@ -288,8 +290,9 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Example: <code>-1001234567890</code> or <code>@mychannel</code>\n\n"
             "The bot must be added as an administrator first."
         ),
-        "register_add_bots": "Add these bots to your channel or group:",
+        "register_add_bots": "Tap a @username below to copy it, then add each bot as admin to your channel/group:",
         "register_ok": "✅ Chat connected and permissions verified.",
+        "reactions_all_bots": "{count} bots linked — up to {count} reactions per post (one per bot).",
         "register_failed": "❌ Could not connect the chat: {reason}",
         "not_admin_chat": "The bot is not an admin or cannot react in this chat.",
         "stats_title": "📈 <b>Statistics</b>",

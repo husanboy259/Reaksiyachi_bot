@@ -6,6 +6,7 @@ from app.bot.handlers.admin import (
     list_logs,
     manage_chat,
     manage_user,
+    receive_shared_chat,
     resolve_log_command,
     save_config,
     start_register,
@@ -13,10 +14,8 @@ from app.bot.handlers.admin import (
 from app.bot.handlers.channel import _notify_approval
 from app.bot.handlers.common import (
     handle_admin_command,
-    handle_bot_selection,
     handle_history,
     handle_menu,
-    handle_shared_chat,
     handle_start,
     handle_stats,
 )
@@ -240,7 +239,7 @@ async def test_start_shows_all_configured_bot_usernames() -> None:
     assert not any(hasattr(m, "inline_keyboard") for m in message.reply_markups)
 
 
-async def test_register_shows_instructions_and_username_buttons_only() -> None:
+async def test_register_shows_copy_buttons_and_native_chat_prompt() -> None:
     bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 4)]
     message = FakeMessage("/register")
     state = FakeState()
@@ -257,39 +256,21 @@ async def test_register_shows_instructions_and_username_buttons_only() -> None:
     assert "kanal/guruh" in text
     assert t("register_add_bots", "uz") in text
     assert not any(f"@reaksiyachi_{index}" in text for index in range(1, 4))
-    assert [button.callback_data for button in buttons] == [
-        "bot:0",
-        "bot:1",
-        "bot:2",
+    assert [button.copy_text.text for button in buttons] == [
+        f"@reaksiyachi_{index}" for index in range(1, 4)
     ]
-    assert all(
-        f"@reaksiyachi_{index}" in button.text
-        for index, button in enumerate(buttons, start=1)
-    )
-
-
-async def test_bot_button_requests_telegram_chat_selection() -> None:
-    bots = [FakeBot(username="firstbot"), FakeBot(username="secondbot")]
-    message = FakeMessage("")
-    state = FakeState()
-    callback = FakeCallback("bot:1", message)
-
-    await handle_bot_selection(
-        callback, state, _db_user(1001, admin=False), reaction_bots=bots
-    )
-
-    channel = message.reply_markups[0].keyboard[0][0]
-    group = message.reply_markups[0].keyboard[1][0]
-    assert message.answers == [t("select_chat_prompt", "uz")]
+    assert all(button.callback_data is None for button in buttons)
+    assert message.answers[1] == t("select_chat_prompt", "uz")
+    channel = message.reply_markups[1].keyboard[0][0]
+    group = message.reply_markups[1].keyboard[1][0]
     assert channel.text == t("btn_select_channel", "uz")
     assert channel.request_chat.chat_is_channel is True
     assert channel.request_chat.chat_is_created is True
     assert group.text == t("btn_select_group", "uz")
     assert group.request_chat.chat_is_channel is False
-    assert state.data == {"bot_index": 1}
 
 
-async def test_shared_chat_adds_selected_bot_for_owner_only(session) -> None:
+async def test_shared_chat_links_all_bots_for_admin(session) -> None:
     other = await ChatRepository(session).register(
         telegram_id=-10102, title="Other Channel", kind="channel", owner_id=2002
     )
@@ -299,6 +280,7 @@ async def test_shared_chat_adds_selected_bot_for_owner_only(session) -> None:
         FakeBot(username="secondbot", chat_id=-10101, title="Native Channel"),
     ]
     state = FakeState()
+    await start_register(FakeMessage("/register"), state, _db_user(1001), reaction_bots=bots)
     message = FakeMessage(
         "",
         chat_shared=SimpleNamespace(
@@ -308,32 +290,25 @@ async def test_shared_chat_adds_selected_bot_for_owner_only(session) -> None:
             username="nativechannel",
         ),
     )
-    callback = FakeCallback("bot:1", message)
-    await handle_bot_selection(
-        callback, state, _db_user(1001, admin=False), reaction_bots=bots
-    )
 
-    await handle_shared_chat(
-        message, state, session, _db_user(1001, admin=False), reaction_bots=bots
+    await receive_shared_chat(
+        message, state, session, bots[0], _db_user(1001), reaction_bots=bots
     )
 
     chat = await ChatRepository(session).get_by_telegram_id(-10101)
     assert chat is not None
     assert chat.owner_id == 1001
-    assert await ChatBotRepository(session).bot_indices(chat.id) == [1]
-    assert "secondbot" in message.answers[-1]
+    assert await ChatBotRepository(session).bot_indices(chat.id) == [0, 1]
+    assert "2 ta bot" in message.answers[-1]
     assert state.value is None
 
     state = FakeState()
+    await start_register(FakeMessage("/register"), state, _db_user(1001), reaction_bots=bots)
     message = FakeMessage(
         "", chat_shared=SimpleNamespace(request_id=1, chat_id=-10102)
     )
-    callback = FakeCallback("bot:1", message)
-    await handle_bot_selection(
-        callback, state, _db_user(1001, admin=True), reaction_bots=bots
-    )
-    await handle_shared_chat(
-        message, state, session, _db_user(1001, admin=True), reaction_bots=bots
+    await receive_shared_chat(
+        message, state, session, bots[0], _db_user(1001), reaction_bots=bots
     )
 
     assert message.answers[-1] == t("not_found", "uz")

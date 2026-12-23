@@ -9,11 +9,11 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, StateFilter
 from aiogram.fsm.context import FSMContext
 from aiogram.fsm.state import State, StatesGroup
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, Message, ReplyKeyboardRemove
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.bot.keyboards import bot_selection_keyboard
+from app.bot.keyboards import bot_copy_keyboard, chat_request_keyboard
 from app.core.config import settings
 from app.core.constants import ReactionStatus, is_valid_reaction
 from app.core.i18n import t
@@ -21,6 +21,7 @@ from app.core.logging import get_logger
 from app.database.models import BotSetting, User
 from app.database.repositories import (
     AuditRepository,
+    ChatBotRepository,
     ChatRepository,
     ReactionLogRepository,
     ReactionRepository,
@@ -84,11 +85,82 @@ async def start_register(
     if bots:
         parts.append(t("register_add_bots", language))
         await message.answer(
-            "\n\n".join(parts), reply_markup=await bot_selection_keyboard(bots)
+            "\n\n".join(parts), reply_markup=await bot_copy_keyboard(bots)
+        )
+        await message.answer(
+            t("select_chat_prompt", language),
+            reply_markup=chat_request_keyboard(language),
         )
         return
     await message.answer("\n\n".join(parts))
 
+
+
+async def _finish_register(
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    bot: Bot,
+    db_user: User | None,
+    reaction_bots: list[Bot] | None,
+    identifier: int | str,
+    *,
+    remove_keyboard: bool = False,
+) -> None:
+    language = _language(db_user)
+    await state.clear()
+    bots = reaction_bots or [bot]
+    actor = message.from_user.id if message.from_user else 0
+    service = MonitoringService(session, bots)
+    try:
+        chat = await service.register_chat(identifier, actor)
+    except PermissionError:
+        await message.answer(
+            t("register_failed", language, reason=t("not_admin_chat", language)),
+            reply_markup=ReplyKeyboardRemove() if remove_keyboard else None,
+        )
+        return
+    except TelegramAPIError as exc:
+        await message.answer(
+            t("register_failed", language, reason=escape(str(exc))),
+            reply_markup=ReplyKeyboardRemove() if remove_keyboard else None,
+        )
+        return
+    except Exception as exc:  # pragma: no cover - defensive
+        logger.exception("Chat registration failed")
+        await message.answer(
+            t("register_failed", language, reason=escape(str(exc))),
+            reply_markup=ReplyKeyboardRemove() if remove_keyboard else None,
+        )
+        return
+
+    links = ChatBotRepository(session)
+    for index, item in enumerate(bots):
+        username: str | None = None
+        try:
+            me = await item.get_me()
+            username = me.username
+        except TelegramAPIError:
+            pass
+        await links.add(
+            chat.id,
+            index,
+            telegram_id=getattr(item, "id", None),
+            username=username,
+        )
+    await AuditRepository(session).record(
+        user_id=actor,
+        action="chat.register",
+        details=f"{chat.telegram_id} {chat.title}",
+    )
+    await session.commit()
+
+    await message.answer(
+        f"{t('register_ok', language)}\n\n"
+        f"<b>{escape(chat.title)}</b>\n<code>{chat.telegram_id}</code>\n\n"
+        f"{t('reactions_all_bots', language, count=len(bots))}",
+        reply_markup=ReplyKeyboardRemove() if remove_keyboard else None,
+    )
 
 
 @router.message(RegisterChat.waiting, F.text & ~F.text.startswith("/"))
@@ -102,7 +174,6 @@ async def receive_chat(
 ) -> None:
     language = _language(db_user)
     raw = (message.text or "").strip()
-    await state.clear()
 
     identifier: int | str
     if raw.startswith("@") and len(raw) > 1:
@@ -115,38 +186,45 @@ async def receive_chat(
         )
         return
 
-    service = MonitoringService(session, reaction_bots or [bot])
-    try:
-        chat = await service.register_chat(identifier, message.from_user.id)
-    except PermissionError:
-        await message.answer(
-            t("register_failed", language, reason=t("not_admin_chat", language))
-        )
-        return
-    except TelegramAPIError as exc:
-        await message.answer(
-            t("register_failed", language, reason=escape(str(exc)))
-        )
-        return
-    except Exception as exc:  # pragma: no cover - defensive
-        logger.exception("Chat registration failed")
-        await message.answer(
-            t("register_failed", language, reason=escape(str(exc)))
-        )
-        return
+    await _finish_register(
+        message, state, session, bot, db_user, reaction_bots, identifier
+    )
 
+
+@router.message(RegisterChat.waiting, F.chat_shared)
+async def receive_shared_chat(
+    message: Message,
+    state: FSMContext,
+    session: AsyncSession,
+    bot: Bot,
+    db_user: User | None = None,
+    reaction_bots: list[Bot] | None = None,
+) -> None:
+    language = _language(db_user)
+    if not is_admin(db_user, message.from_user.id if message.from_user else None):
+        await message.answer(
+            t("admin_only", language), reply_markup=ReplyKeyboardRemove()
+        )
+        return
+    shared = message.chat_shared
+    existing = await ChatRepository(session).get_by_telegram_id(shared.chat_id)
     actor = message.from_user.id if message.from_user else 0
-    await AuditRepository(session).record(
-        user_id=actor,
-        action="chat.register",
-        details=f"{chat.telegram_id} {chat.title}",
+    if existing is not None and existing.owner_id not in (None, actor):
+        await message.answer(
+            t("not_found", language), reply_markup=ReplyKeyboardRemove()
+        )
+        return
+    await _finish_register(
+        message,
+        state,
+        session,
+        bot,
+        db_user,
+        reaction_bots,
+        shared.chat_id,
+        remove_keyboard=True,
     )
-    await session.commit()
 
-    await message.answer(
-        f"{t('register_ok', language)}\n\n"
-        f"<b>{escape(chat.title)}</b>\n<code>{chat.telegram_id}</code>"
-    )
 
 
 @router.message(Command("cancel"), StateFilter(RegisterChat.waiting))
