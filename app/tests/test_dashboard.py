@@ -6,7 +6,7 @@ from app.bot.handlers.admin import (
     list_logs,
     manage_chat,
     manage_user,
-    receive_shared_chat,
+    receive_chat,
     resolve_log_command,
     save_config,
     start_register,
@@ -227,19 +227,20 @@ async def test_approval_answers_callback_immediately(session) -> None:
     assert "3/3" in message.answers[0]
 
 
-async def test_start_shows_all_configured_bot_usernames() -> None:
+async def test_start_hides_bot_usernames() -> None:
     bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 11)]
     message = FakeMessage("/start")
 
     await handle_start(message, _db_user(1001), reaction_bots=bots)
 
     text = message.answers[0]
-    assert "10 ta" in text
-    assert all(f"@reaksiyachi_{index}" in text for index in range(1, 11))
+    assert t("welcome", "uz") in text
+    assert not any(f"@reaksiyachi_{index}" in text for index in range(1, 11))
+    assert "10 ta" not in text
     assert not any(hasattr(m, "inline_keyboard") for m in message.reply_markups)
 
 
-async def test_register_shows_copy_buttons_and_native_chat_prompt() -> None:
+async def test_register_shows_copy_buttons_only() -> None:
     bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 4)]
     message = FakeMessage("/register")
     state = FakeState()
@@ -252,6 +253,8 @@ async def test_register_shows_copy_buttons_and_native_chat_prompt() -> None:
         for row in message.reply_markups[0].inline_keyboard
         for button in row
     ]
+    assert len(message.answers) == 1
+    assert len(message.reply_markups) == 1
     assert state.value is not None
     assert "kanal/guruh" in text
     assert t("register_add_bots", "uz") in text
@@ -260,59 +263,24 @@ async def test_register_shows_copy_buttons_and_native_chat_prompt() -> None:
         f"@reaksiyachi_{index}" for index in range(1, 4)
     ]
     assert all(button.callback_data is None for button in buttons)
-    assert message.answers[1] == t("select_chat_prompt", "uz")
-    channel = message.reply_markups[1].keyboard[0][0]
-    group = message.reply_markups[1].keyboard[1][0]
-    assert channel.text == t("btn_select_channel", "uz")
-    assert channel.request_chat.chat_is_channel is True
-    assert channel.request_chat.chat_is_created is True
-    assert group.text == t("btn_select_group", "uz")
-    assert group.request_chat.chat_is_channel is False
 
 
-async def test_shared_chat_links_all_bots_for_admin(session) -> None:
-    other = await ChatRepository(session).register(
-        telegram_id=-10102, title="Other Channel", kind="channel", owner_id=2002
-    )
-    await session.commit()
-    bots = [
-        FakeBot(username="firstbot", chat_id=-10101, title="Native Channel"),
-        FakeBot(username="secondbot", chat_id=-10101, title="Native Channel"),
-    ]
+async def test_receive_chat_links_all_bots(session) -> None:
+    bots = [FakeBot(username="firstbot"), FakeBot(username="secondbot")]
     state = FakeState()
     await start_register(FakeMessage("/register"), state, _db_user(1001), reaction_bots=bots)
-    message = FakeMessage(
-        "",
-        chat_shared=SimpleNamespace(
-            request_id=1,
-            chat_id=-10101,
-            title="Native Channel",
-            username="nativechannel",
-        ),
-    )
+    message = FakeMessage("@nativechannel")
 
-    await receive_shared_chat(
+    await receive_chat(
         message, state, session, bots[0], _db_user(1001), reaction_bots=bots
     )
 
-    chat = await ChatRepository(session).get_by_telegram_id(-10101)
+    chat = await ChatRepository(session).get_by_telegram_id(-1001234567890)
     assert chat is not None
     assert chat.owner_id == 1001
     assert await ChatBotRepository(session).bot_indices(chat.id) == [0, 1]
     assert "2 ta bot" in message.answers[-1]
     assert state.value is None
-
-    state = FakeState()
-    await start_register(FakeMessage("/register"), state, _db_user(1001), reaction_bots=bots)
-    message = FakeMessage(
-        "", chat_shared=SimpleNamespace(request_id=1, chat_id=-10102)
-    )
-    await receive_shared_chat(
-        message, state, session, bots[0], _db_user(1001), reaction_bots=bots
-    )
-
-    assert message.answers[-1] == t("not_found", "uz")
-    assert await ChatBotRepository(session).bot_indices(other.id) == []
 
 
 async def test_manage_chat_updates_mode(session) -> None:

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import asyncio
 from html import escape
 
 from aiogram import Bot, F, Router
-from aiogram.exceptions import TelegramAPIError, TelegramBadRequest
+from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
 from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -79,34 +78,6 @@ def _log_line(log: ReactionLog, language: str | None = None) -> str:
     )
 
 
-async def _bot_lines(bots: list[Bot]) -> list[str]:
-    async def line(index: int, bot: Bot) -> str:
-        try:
-            me = await bot.get_me()
-        except TelegramAPIError:
-            return f"{index}. <code>{bot.id}</code>"
-        label = f"@{escape(me.username)}" if me.username else f"<code>{me.id}</code>"
-        return f"{index}. {label}"
-
-    return await asyncio.gather(
-        *(line(index, bot) for index, bot in enumerate(bots, start=1))
-    )
-
-
-async def _bot_lines(bots: list[Bot]) -> list[str]:
-    async def line(index: int, bot: Bot) -> str:
-        try:
-            me = await bot.get_me()
-        except TelegramAPIError:
-            return f"{index}. <code>{bot.id}</code>"
-        label = f"@{escape(me.username)}" if me.username else f"<code>{me.id}</code>"
-        return f"{index}. {label}"
-
-    return await asyncio.gather(
-        *(line(index, bot) for index, bot in enumerate(bots, start=1))
-    )
-
-
 @router.message(CommandStart())
 async def handle_start(
     message: Message,
@@ -114,14 +85,8 @@ async def handle_start(
     reaction_bots: list[Bot] | None = None,
 ) -> None:
     language = user_language(db_user)
-    parts = [t("welcome", language), t("welcome_body", language)]
-    bots = reaction_bots or []
+    parts = [t("welcome", language), t("welcome_body", language), t("menu_hint", language)]
     menu = main_menu(language, is_admin=_is_admin(db_user))
-    if bots:
-        parts.append(t("bot_list_title", language, count=len(bots)))
-        parts.extend(await _bot_lines(bots))
-        parts.append(t("bot_list_hint", language))
-    parts.append(t("menu_hint", language))
     await message.answer("\n\n".join(parts), reply_markup=menu)
 
 

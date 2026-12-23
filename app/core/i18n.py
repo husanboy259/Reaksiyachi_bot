@@ -16,9 +16,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Bu bot ruxsat berilgan kanallar va guruhlardagi postlarga rasmiy "
             "Telegram Bot API orqali reaksiya bildiradi."
         ),
-        "bot_list_title": "🤖 Botlar ({count} ta):",
-        "bot_list_hint": "Botni tanlang yoki @username yuboring.",
-        "select_chat_prompt": "Telegram menyusidan kanal yoki guruhni qo‘shing.",
         "register_bot_title": "🤖 Qaysi botni kanalga qo‘shmoqchisiz?\nYoki @username yuboring.",
         "my_channels_title": "📢 Mening kanallarim ({count} ta):",
         "no_my_channels": "Sizda kanal yo‘q. Avval /register orqali qo‘shing.",
@@ -50,9 +47,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_settings": "⚙️ Sozlamalar",
         "btn_help": "❓ Yordam",
         "btn_back": "⬅️ Orqaga",
-        "btn_select_chat": "📢 Chatni tanlash",
-        "btn_select_channel": "📢 Kanalni tanlash",
-        "btn_select_group": "👥 Guruhni tanlash",
         "btn_web": "🌐 Veb-panel",
         "btn_admin": "🛠 Admin panel",
         "btn_users": "👥 Foydalanuvchilar",
@@ -127,9 +121,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "Этот бот ставит реакции на посты в разрешённых каналах и группах "
             "через официальный Telegram Bot API."
         ),
-        "bot_list_title": "🤖 Боты ({count}):",
-        "bot_list_hint": "Выберите бота или отправьте @username.",
-        "select_chat_prompt": "Выберите канал или группу через меню Telegram.",
         "register_bot_title": "🤖 Какого бота добавить в канал?\nИли отправьте @username.",
         "my_channels_title": "📢 Мои каналы ({count}):",
         "no_my_channels": "У вас нет каналов. Сначала добавьте их через /register.",
@@ -161,9 +152,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_settings": "⚙️ Настройки",
         "btn_help": "❓ Помощь",
         "btn_back": "⬅️ Назад",
-        "btn_select_chat": "📢 Выбрать чат",
-        "btn_select_channel": "📢 Выбрать канал",
-        "btn_select_group": "👥 Выбрать группу",
         "btn_web": "🌐 Веб-панель",
         "btn_admin": "🛠 Админ-панель",
         "btn_users": "👥 Пользователи",
@@ -238,9 +226,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
             "This bot reacts to posts in authorized channels and groups using "
             "the official Telegram Bot API."
         ),
-        "bot_list_title": "🤖 Bots ({count}):",
-        "bot_list_hint": "Pick a bot or send @username.",
-        "select_chat_prompt": "Choose a channel or group from the Telegram menu.",
         "register_bot_title": "🤖 Which bot should be added to a channel?\nOr send @username.",
         "my_channels_title": "📢 My channels ({count}):",
         "no_my_channels": "You have no channels. Add one with /register first.",
@@ -272,9 +257,6 @@ TRANSLATIONS: dict[str, dict[str, str]] = {
         "btn_settings": "⚙️ Settings",
         "btn_help": "❓ Help",
         "btn_back": "⬅️ Back",
-        "btn_select_chat": "📢 Select chat",
-        "btn_select_channel": "📢 Select channel",
-        "btn_select_group": "👥 Select group",
         "btn_web": "🌐 Web panel",
         "btn_admin": "🛠 Admin panel",
         "btn_users": "👥 Users",

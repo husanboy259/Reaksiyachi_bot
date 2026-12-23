@@ -11,7 +11,6 @@ from aiogram.types import (
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     KeyboardButton,
-    KeyboardButtonRequestChat,
     ReplyKeyboardMarkup,
 )
 
@@ -79,38 +78,6 @@ async def bot_copy_keyboard(bots: list[Bot]) -> InlineKeyboardMarkup:
         *(button(index, bot) for index, bot in enumerate(bots))
     )
     return InlineKeyboardMarkup(inline_keyboard=[[item] for item in buttons])
-
-
-def chat_request_keyboard(language: str) -> ReplyKeyboardMarkup:
-    return ReplyKeyboardMarkup(
-        keyboard=[
-            [
-                KeyboardButton(
-                    text=t("btn_select_channel", language),
-                    request_chat=KeyboardButtonRequestChat(
-                        request_id=1,
-                        chat_is_channel=True,
-                        chat_is_created=True,
-                        request_title=True,
-                        request_username=True,
-                    ),
-                )
-            ],
-            [
-                KeyboardButton(
-                    text=t("btn_select_group", language),
-                    request_chat=KeyboardButtonRequestChat(
-                        request_id=2,
-                        chat_is_channel=False,
-                        request_title=True,
-                        request_username=True,
-                    ),
-                )
-            ],
-        ],
-        resize_keyboard=True,
-        one_time_keyboard=True,
-    )
 
 
 def admin_commands_keyboard(language: str) -> InlineKeyboardMarkup:
