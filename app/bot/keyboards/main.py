@@ -62,22 +62,24 @@ def language_menu(language: str) -> InlineKeyboardMarkup:
     )
 
 
-async def bot_copy_keyboard(bots: list[Bot]) -> InlineKeyboardMarkup:
+async def bot_copy_keyboard(bots: list[Bot], *, columns: int = 5) -> InlineKeyboardMarkup:
     async def button(index: int, bot: Bot) -> InlineKeyboardButton:
+        label = f"{index + 1}-bot"
+        copy = label
         try:
             me = await bot.get_me()
         except TelegramAPIError:
-            label = f"Bot {index + 1}"
-            copy = label
+            pass
         else:
-            label = f"@{me.username}" if me.username else f"Bot {me.id}"
-            copy = f"@{me.username}" if me.username else label
+            if me.username:
+                copy = f"@{me.username}"
         return InlineKeyboardButton(text=label, copy_text=CopyTextButton(text=copy))
 
     buttons = await asyncio.gather(
         *(button(index, bot) for index, bot in enumerate(bots))
     )
-    return InlineKeyboardMarkup(inline_keyboard=[[item] for item in buttons])
+    rows = [buttons[i : i + columns] for i in range(0, len(buttons), columns)]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
 def admin_commands_keyboard(language: str) -> InlineKeyboardMarkup:

@@ -7,7 +7,7 @@ from html import escape
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, Message
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import (
@@ -191,6 +191,7 @@ async def handle_menu(
     message: Message,
     session: AsyncSession,
     db_user: User | None = None,
+    reaction_bots: list[Bot] | None = None,
 ) -> None:
     language = user_language(db_user)
     action = _menu_action(message.text or "")
@@ -249,6 +250,7 @@ async def handle_menu(
         chats_repo = ChatRepository(session)
         owner_id = db_user.id if db_user is not None else None
         chats = await chats_repo.list_for_owner(owner_id) if owner_id else []
+        rows: list[list[InlineKeyboardButton]] = []
         bot_username = ""
         bot = getattr(message, "bot", None)
         if bot is not None:
@@ -256,7 +258,11 @@ async def handle_menu(
                 bot_username = (await bot.get_me()).username or ""
             except Exception:
                 bot_username = ""
-        markup = add_to_channel_keyboard(bot_username, language) if bot_username else None
+        if bot_username:
+            rows.extend(add_to_channel_keyboard(bot_username, language).inline_keyboard)
+        if reaction_bots:
+            rows.extend((await bot_copy_keyboard(reaction_bots)).inline_keyboard)
+        markup = InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
         if not chats:
             await message.answer(
                 f"{t('add_channel_hint', language)}\n\n{t('no_chats', language)}",

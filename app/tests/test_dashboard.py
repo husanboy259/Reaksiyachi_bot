@@ -127,10 +127,22 @@ async def test_reaction_settings_shows_only_own_chats(session) -> None:
     await session.commit()
     message = FakeMessage(t("btn_reactions", "uz"))
 
-    await handle_menu(message, session, _db_user(1001, admin=False))
+    bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 4)]
+    await handle_menu(message, session, _db_user(1001, admin=False), reaction_bots=bots)
 
     assert "Own Channel" in message.answers[0]
     assert "Other Channel" not in message.answers[0]
+    buttons = [
+        button
+        for row in message.reply_markups[0].inline_keyboard
+        for button in row
+    ]
+    assert [button.copy_text.text for button in buttons if button.copy_text] == [
+        f"@reaksiyachi_{index}" for index in range(1, 4)
+    ]
+    assert [button.text for button in buttons if button.copy_text] == [
+        "1-bot", "2-bot", "3-bot"
+    ]
 
 
 async def test_channels_menu_shows_only_own_chats_for_admin(session) -> None:
@@ -262,7 +274,24 @@ async def test_register_shows_copy_buttons_only() -> None:
     assert [button.copy_text.text for button in buttons] == [
         f"@reaksiyachi_{index}" for index in range(1, 4)
     ]
+    assert [button.text for button in buttons] == ["1-bot", "2-bot", "3-bot"]
     assert all(button.callback_data is None for button in buttons)
+
+
+async def test_register_copy_buttons_pack_in_rows() -> None:
+    bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 11)]
+    message = FakeMessage("/register")
+    state = FakeState()
+    await start_register(message, state, _db_user(1001), reaction_bots=bots)
+
+    keyboard = message.reply_markups[0].inline_keyboard
+    assert len(keyboard) == 2
+    assert [button.text for row in keyboard for button in row] == [
+        f"{index}-bot" for index in range(1, 11)
+    ]
+    assert [button.copy_text.text for row in keyboard for button in row] == [
+        f"@reaksiyachi_{index}" for index in range(1, 11)
+    ]
 
 
 async def test_receive_chat_links_all_bots(session) -> None:
