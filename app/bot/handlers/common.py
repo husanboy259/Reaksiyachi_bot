@@ -7,13 +7,14 @@ from html import escape
 from aiogram import Bot, F, Router
 from aiogram.exceptions import TelegramBadRequest
 from aiogram.filters import Command, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import CallbackQuery, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import (
     MENU_BUTTON_KEYS,
     add_to_channel_keyboard,
     admin_commands_keyboard,
+    bot_add_deeplink_keyboard,
     bot_copy_keyboard,
     language_menu,
     main_menu,
@@ -250,19 +251,7 @@ async def handle_menu(
         chats_repo = ChatRepository(session)
         owner_id = db_user.id if db_user is not None else None
         chats = await chats_repo.list_for_owner(owner_id) if owner_id else []
-        rows: list[list[InlineKeyboardButton]] = []
-        bot_username = ""
-        bot = getattr(message, "bot", None)
-        if bot is not None:
-            try:
-                bot_username = (await bot.get_me()).username or ""
-            except Exception:
-                bot_username = ""
-        if bot_username:
-            rows.extend(add_to_channel_keyboard(bot_username, language).inline_keyboard)
-        if reaction_bots:
-            rows.extend((await bot_copy_keyboard(reaction_bots)).inline_keyboard)
-        markup = InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
+        markup = add_to_channel_keyboard(language)
         if not chats:
             await message.answer(
                 f"{t('add_channel_hint', language)}\n\n{t('no_chats', language)}",
@@ -309,6 +298,21 @@ async def handle_menu(
             return
         body = "\n".join(_log_line(log, language) for log in logs)
         await message.answer(f"{t('history_title', language)}\n\n{body}")
+
+
+@router.callback_query(F.data == "add_channel_bots")
+async def handle_add_channel_bots(
+    callback: CallbackQuery,
+    db_user: User | None = None,
+    reaction_bots: list[Bot] | None = None,
+) -> None:
+    language = user_language(db_user)
+    bots = reaction_bots or []
+    await callback.answer()
+    if callback.message is None:
+        return
+    markup = await bot_add_deeplink_keyboard(bots)
+    await callback.message.answer(t("add_channel_bots_hint", language), reply_markup=markup)
 
 
 @router.callback_query(F.data.startswith("admincmd:"))

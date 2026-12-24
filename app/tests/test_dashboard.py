@@ -13,6 +13,7 @@ from app.bot.handlers.admin import (
 )
 from app.bot.handlers.channel import _notify_approval
 from app.bot.handlers.common import (
+    handle_add_channel_bots,
     handle_admin_command,
     handle_history,
     handle_menu,
@@ -127,8 +128,7 @@ async def test_reaction_settings_shows_only_own_chats(session) -> None:
     await session.commit()
     message = FakeMessage(t("btn_reactions", "uz"))
 
-    bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 4)]
-    await handle_menu(message, session, _db_user(1001, admin=False), reaction_bots=bots)
+    await handle_menu(message, session, _db_user(1001, admin=False))
 
     assert "Own Channel" in message.answers[0]
     assert "Other Channel" not in message.answers[0]
@@ -137,12 +137,29 @@ async def test_reaction_settings_shows_only_own_chats(session) -> None:
         for row in message.reply_markups[0].inline_keyboard
         for button in row
     ]
-    assert [button.copy_text.text for button in buttons if button.copy_text] == [
-        f"@reaksiyachi_{index}" for index in range(1, 4)
+    assert [button.text for button in buttons] == [t("btn_add_to_channel", "uz")]
+    assert [button.callback_data for button in buttons] == ["add_channel_bots"]
+
+
+async def test_add_channel_bots_shows_numbered_deep_links() -> None:
+    bots = [FakeBot(username=f"reaksiyachi_{index}") for index in range(1, 11)]
+    message = FakeMessage("")
+    callback = FakeCallback("add_channel_bots", message)
+
+    await handle_add_channel_bots(callback, _db_user(1001, admin=False), reaction_bots=bots)
+
+    keyboard = message.reply_markups[0].inline_keyboard
+    assert len(keyboard) == 2
+    buttons = [button for row in keyboard for button in row]
+    assert [button.text for button in buttons] == [
+        f"{index}-bot" for index in range(1, 11)
     ]
-    assert [button.text for button in buttons if button.copy_text] == [
-        "1-bot", "2-bot", "3-bot"
+    assert [button.url for button in buttons] == [
+        f"https://t.me/reaksiyachi_{index}"
+        "?startchannel&admin=post_messages+edit_messages+delete_messages"
+        for index in range(1, 11)
     ]
+    assert all(button.copy_text is None for button in buttons)
 
 
 async def test_channels_menu_shows_only_own_chats_for_admin(session) -> None:

@@ -119,18 +119,34 @@ def approval_keyboard(
     )
 
 
-def add_to_channel_keyboard(bot_username: str, language: str) -> InlineKeyboardMarkup:
-    url = (
-        f"https://t.me/{bot_username}"
-        "?startchannel&admin=post_messages+edit_messages+delete_messages"
-    )
+def add_to_channel_keyboard(language: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
                     text=t("btn_add_to_channel", language),
-                    url=url,
+                    callback_data="add_channel_bots",
                 )
             ]
         ]
     )
+
+
+async def bot_add_deeplink_keyboard(bots: list[Bot], *, columns: int = 5) -> InlineKeyboardMarkup:
+    async def button(index: int, bot: Bot) -> InlineKeyboardButton | None:
+        try:
+            me = await bot.get_me()
+        except TelegramAPIError:
+            return None
+        if not me.username:
+            return None
+        url = (
+            f"https://t.me/{me.username}"
+            "?startchannel&admin=post_messages+edit_messages+delete_messages"
+        )
+        return InlineKeyboardButton(text=f"{index + 1}-bot", url=url)
+
+    items = await asyncio.gather(*(button(index, bot) for index, bot in enumerate(bots)))
+    buttons = [item for item in items if item is not None]
+    rows = [buttons[i : i + columns] for i in range(0, len(buttons), columns)]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
