@@ -12,6 +12,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import (
     MENU_BUTTON_KEYS,
+    add_to_channel_keyboard,
     admin_commands_keyboard,
     bot_copy_keyboard,
     language_menu,
@@ -248,16 +249,27 @@ async def handle_menu(
         chats_repo = ChatRepository(session)
         owner_id = db_user.id if db_user is not None else None
         chats = await chats_repo.list_for_owner(owner_id) if owner_id else []
+        bot_username = ""
+        bot = getattr(message, "bot", None)
+        if bot is not None:
+            try:
+                bot_username = (await bot.get_me()).username or ""
+            except Exception:
+                bot_username = ""
+        markup = add_to_channel_keyboard(bot_username, language) if bot_username else None
         if not chats:
-            await message.answer(t("no_chats", language))
+            await message.answer(
+                f"{t('add_channel_hint', language)}\n\n{t('no_chats', language)}",
+                reply_markup=markup,
+            )
             return
         repo = ReactionRepository(session)
-        lines: list[str] = []
+        lines: list[str] = [t("add_channel_hint", language), ""]
         for chat in chats[:20]:
             emojis = [r.emoji for r in await repo.list_for_chat(chat.id)]
             pool = " ".join(emojis) if emojis else "—"
             lines.append(f"<b>{escape(chat.title)}</b>: {pool} ({chat.reaction_mode})")
-        await message.answer("\n".join(lines))
+        await message.answer("\n".join(lines), reply_markup=markup)
         return
 
     if action in {"btn_stats", "btn_dashboard"}:

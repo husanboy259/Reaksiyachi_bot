@@ -5,15 +5,16 @@ from __future__ import annotations
 from html import escape
 
 from aiogram import Bot, F, Router
+from aiogram.enums import ChatMemberStatus
 from aiogram.exceptions import TelegramAPIError
-from aiogram.types import Message
+from aiogram.types import ChatMemberUpdated, Message
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.bot.keyboards import approval_keyboard
 from app.core.config import settings
 from app.core.i18n import resolve_language, t
 from app.core.logging import get_logger
-from app.database.repositories import UserRepository
+from app.database.repositories import AuditRepository, ChatBotRepository, UserRepository
 from app.services.monitoring_service import MonitoringService, PostResult
 
 logger = get_logger(__name__)
@@ -86,3 +87,76 @@ async def on_group_post(
 
 
 
+
+
+def _is_admin_status(status: object) -> bool:
+    return status in {ChatMemberStatus.ADMINISTRATOR, ChatMemberStatus.CREATOR}
+
+
+async def _bot_index(bot: Bot, reaction_bots: list[Bot] | None) -> int:
+    bot_id = getattr(bot, "id", None)
+    for index, item in enumerate(reaction_bots or []):
+        if getattr(item, "id", None) == bot_id:
+            return index
+    return 0
+
+
+@router.my_chat_member(F.chat.type == "channel")
+async def on_bot_added_to_channel(
+    update: ChatMemberUpdated,
+    bot: Bot,
+    session: AsyncSession,
+    reaction_bots: list[Bot] | None = None,
+) -> None:
+    new_status = update.new_chat_member.status
+    old_status = update.old_chat_member.status
+    if not _is_admin_status(new_status) or _is_admin_status(old_status):
+        return
+
+    actor = update.from_user
+    if actor is None or actor.is_bot:
+        return
+
+    try:
+        service = MonitoringService(session, reaction_bots or [bot])
+        chat = await service.register_chat(update.chat.id, actor.id)
+    except Exception as exc:
+        logger.warning("Auto channel registration failed for %s: %s", update.chat.id, exc)
+        try:
+            await bot.send_message(
+                actor.id,
+                t(
+                    "channel_add_failed",
+                    settings.default_language,
+                    reason=escape(str(exc)),
+                ),
+            )
+        except TelegramAPIError:
+            pass
+        return
+
+    me = await bot.get_me()
+    await ChatBotRepository(session).add(
+        chat.id,
+        await _bot_index(bot, reaction_bots),
+        telegram_id=me.id,
+        username=me.username,
+    )
+    await AuditRepository(session).record(
+        user_id=actor.id,
+        action="chat.auto_register",
+        details=f"{chat.telegram_id} {chat.title}",
+    )
+    await session.commit()
+
+    language = settings.default_language
+    owner = await UserRepository(session).get_by_id(actor.id)
+    if owner is not None:
+        language = resolve_language(owner.language)
+    try:
+        await bot.send_message(
+            actor.id,
+            t("channel_added", language, chat=escape(chat.title)),
+        )
+    except TelegramAPIError as exc:
+        logger.warning("Could not notify channel owner %s: %s", actor.id, exc)

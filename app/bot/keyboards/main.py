@@ -115,3 +115,20 @@ def approval_keyboard(
             ],
         ]
     )
+
+
+def add_to_channel_keyboard(bot_username: str, language: str) -> InlineKeyboardMarkup:
+    url = (
+        f"https://t.me/{bot_username}"
+        "?startchannel&admin=post_messages+edit_messages+delete_messages"
+    )
+    return InlineKeyboardMarkup(
+        inline_keyboard=[
+            [
+                InlineKeyboardButton(
+                    text=t("btn_add_to_channel", language),
+                    url=url,
+                )
+            ]
+        ]
+    )
